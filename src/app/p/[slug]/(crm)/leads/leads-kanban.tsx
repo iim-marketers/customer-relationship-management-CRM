@@ -24,11 +24,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { ClientLookups } from "@/lib/project";
 import type { Lead, Stage } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { ACTIVITY, type ActivityState, activityState, FollowUpChip, MemberAvatar, TintChip } from "./lead-ui";
+import { type ActivityState, activityState, FollowUpChip, MemberAvatar, TintChip } from "./lead-ui";
 
 type Column = { stage: Stage; leads: Lead[]; count: number };
-
-const TALLY_ORDER = ["overdue", "today", "planned", "converted", "none"] as const;
 
 const EDGE_X = 120;
 const EDGE_Y = 72;
@@ -159,7 +157,6 @@ export function LeadsKanban({
     >
       {optimistic.map(({ stage, leads, count }) => {
         const states = leads.map((l) => activityState(l, nowIso, todayEndIso));
-        const tally = TALLY_ORDER.map((k) => ({ k, n: states.filter((s) => s === k).length })).filter((t) => t.n > 0);
         const KindIcon = stage.kind === "won" ? TrophyIcon : stage.kind === "lost" ? CircleXIcon : null;
         return (
           <section
@@ -200,18 +197,6 @@ export function LeadsKanban({
                     </Button>
                   }
                 />
-              </div>
-              <div className="mt-2 flex h-1 overflow-hidden rounded-full bg-border/60">
-                {tally.map(({ k, n }) => (
-                  <Tooltip key={k}>
-                    <TooltipTrigger asChild>
-                      <span className={cn("h-full", ACTIVITY[k].bar)} style={{ width: `${(n / leads.length) * 100}%` }} />
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {ACTIVITY[k].label}: {n}
-                    </TooltipContent>
-                  </Tooltip>
-                ))}
               </div>
             </header>
 

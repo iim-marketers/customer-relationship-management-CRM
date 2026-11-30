@@ -2,10 +2,23 @@
 
 import { useState } from "react";
 import { createCallLog } from "@/app/p/[slug]/(crm)/actions";
-import { Field, SelectField, TextField, toOptions } from "@/components/crm/fields";
+import { DateTimePicker } from "@/components/crm/date-time-picker";
+import {
+  Field,
+  SelectField,
+  TextField,
+  toOptions,
+} from "@/components/crm/fields";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
 import { SubmitButton } from "@/components/submit-button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { ClientLookups } from "@/lib/project";
 
@@ -29,11 +42,32 @@ export function CallLogDialog({
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Log call</DialogTitle>
-          <DialogDescription>Calls are linked automatically to a lead or record with the same phone number.</DialogDescription>
+          <DialogDescription>
+            Calls are linked automatically to a lead or record with the same
+            phone number.
+          </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSubmitForm((fd) => run(() => createCallLog(slug, fd), () => setOpen(false)))} className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Phone" name="phone" type="tel" required placeholder="+91…" />
-          <TextField label="Contact name" name="contact_name" placeholder="Optional" />
+        <form
+          onSubmit={onSubmitForm((fd) =>
+            run(
+              () => createCallLog(slug, fd),
+              () => setOpen(false),
+            ),
+          )}
+          className="grid gap-4 sm:grid-cols-2"
+        >
+          <TextField
+            label="Phone"
+            name="phone"
+            type="tel"
+            required
+            placeholder="e.g., 9876543210"
+          />
+          <TextField
+            label="Contact name"
+            name="contact_name"
+            placeholder="e.g., John Doe"
+          />
           <SelectField
             label="Type"
             name="direction"
@@ -56,17 +90,54 @@ export function CallLogDialog({
           />
           <Field label="Duration">
             <div className="flex items-center gap-2">
-              <Input name="minutes" type="number" min={0} placeholder="0" aria-label="Minutes" />
+              <Input
+                name="minutes"
+                type="number"
+                min={0}
+                placeholder="0"
+                aria-label="Minutes"
+              />
               <span className="text-sm text-muted-foreground">m</span>
-              <Input name="seconds" type="number" min={0} max={59} placeholder="0" aria-label="Seconds" />
+              <Input
+                name="seconds"
+                type="number"
+                min={0}
+                max={59}
+                placeholder="0"
+                aria-label="Seconds"
+              />
               <span className="text-sm text-muted-foreground">s</span>
             </div>
           </Field>
-          <TextField label="Called at" name="called_at" type="datetime-local" defaultValue={defaultWhen} />
-          <TextField label="Handled by" name="handled_by" placeholder="Agent name or number" />
-          <TextField label="Agent status" name="agent_status" placeholder="e.g. Connected, Drop" />
-          <SelectField label="Branch" name="branch_id" noneLabel="No branch" options={toOptions(lookups.branches)} />
-          <TextField label="Recording URL" name="recording_url" type="url" placeholder="https://…" />
+          <Field label="Called at">
+            <DateTimePicker
+              name="called_at"
+              defaultValue={defaultWhen}
+              presets={false}
+            />
+          </Field>
+          <TextField
+            label="Handled by"
+            name="handled_by"
+            placeholder="Agent name or number"
+          />
+          <TextField
+            label="Agent status"
+            name="agent_status"
+            placeholder="e.g. Connected, Drop"
+          />
+          <SelectField
+            label="Branch"
+            name="branch_id"
+            noneLabel="No branch"
+            options={toOptions(lookups.branches)}
+          />
+          <TextField
+            label="Recording URL"
+            name="recording_url"
+            type="url"
+            placeholder="https://…"
+          />
           <SubmitButton pending={pending} className="sm:col-span-2">
             Log call
           </SubmitButton>

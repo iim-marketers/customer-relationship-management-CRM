@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createLead, updateLead } from "@/app/p/[slug]/(crm)/actions";
-import { SelectField, TextAreaField, TextField, toOptions } from "@/components/crm/fields";
+import { DateTimePicker } from "@/components/crm/date-time-picker";
+import { Field, SelectField, TextAreaField, TextField, toOptions } from "@/components/crm/fields";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
 import { SubmitButton } from "@/components/submit-button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -73,7 +74,9 @@ export function LeadFormDialog({
             options={lookups.members.map((m) => ({ value: m.id, label: m.name }))}
             defaultValue={lead?.assigned_to}
           />
-          <TextField label="Follow-up" name="follow_up_at" type="datetime-local" defaultValue={toZonedInput(lead?.follow_up_at, tz)} />
+          <Field label="Follow-up">
+            <DateTimePicker name="follow_up_at" tz={tz} defaultValue={toZonedInput(lead?.follow_up_at, tz)} placeholder="No follow-up" />
+          </Field>
           <div className="hidden sm:block" />
           <TextAreaField label="Notes / enquiry" name="notes" defaultValue={lead?.notes ?? ""} rows={3} className="sm:col-span-2" />
           <SubmitButton pending={pending} className="sm:col-span-2">

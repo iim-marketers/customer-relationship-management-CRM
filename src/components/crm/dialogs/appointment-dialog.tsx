@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { createAppointment } from "@/app/p/[slug]/(crm)/actions";
-import { Field, SelectField, TextAreaField, TextField, toOptions } from "@/components/crm/fields";
+import { DateTimePicker } from "@/components/crm/date-time-picker";
+import { Field, SelectField, TextAreaField, toOptions } from "@/components/crm/fields";
 import { RecordPicker, type PickedRecord } from "@/components/crm/record-picker";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
 import { SubmitButton } from "@/components/submit-button";
@@ -49,7 +50,9 @@ export function AppointmentDialog({
               <RecordPicker projectId={projectId} contactLabel={contactLabel} value={picked} onChange={setPicked} />
             )}
           </Field>
-          <TextField label="Date & time" name="scheduled_at" type="datetime-local" required defaultValue={defaultWhen} />
+          <Field label="Date & time">
+            <DateTimePicker name="scheduled_at" required defaultValue={defaultWhen} />
+          </Field>
           <SelectField
             label="Duration"
             name="duration_minutes"
