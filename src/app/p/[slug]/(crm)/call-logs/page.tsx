@@ -1,5 +1,15 @@
 import { io } from "next/cache";
-import { PhoneCallIcon, PlayCircleIcon } from "lucide-react";
+import {
+  MessageSquareTextIcon,
+  PhoneCallIcon,
+  PhoneIcon,
+  PhoneIncomingIcon,
+  PhoneOutgoingIcon,
+  PlayIcon,
+  RotateCwIcon,
+  SearchXIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -11,8 +21,10 @@ import { EmptyState } from "@/components/crm/panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmt, formatDuration, RANGE_OPTIONS, resolveRange, toZonedInput } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
+import { recordingLinks } from "@/lib/recordings";
 import type { CallLog } from "@/lib/types";
 import { CallLogDialog } from "./call-log-dialog";
 import { CallRowActions } from "./call-row-actions";
@@ -46,7 +58,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   let query = ctx.supabase
     .from("call_logs")
     .select(
-      "id, lead_id, contact_id, contact_name, phone, direction, status, agent_status, handled_by, branch_id, duration_seconds, recording_url, called_at",
+      "id, lead_id, contact_id, contact_name, phone, direction, status, agent_status, handled_by, branch_id, duration_seconds, recording_url, recording_path, remarks, called_at",
       { count: "exact" },
     )
     .eq("project_id", ctx.project.id)
@@ -61,6 +73,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   const { data, count, error } = await query;
   const calls = (data ?? []) as CallLog[];
   const total = count ?? 0;
+  const recordings = await recordingLinks(ctx.supabase, calls);
   const branchName = (id: string | null) => lookups.branches.find((b) => b.id === id)?.name ?? "—";
   const base = `/p/${slug}`;
 
@@ -71,97 +84,140 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
     { key: "range", label: "Date range", allLabel: "All time", options: RANGE_OPTIONS.filter((o) => o.value !== "all").map((o) => ({ ...o })) },
   ];
 
+  const logCall = (
+    <CallLogDialog
+      slug={slug}
+      projectId={ctx.project.id}
+      lookups={clientLookups(lookups)}
+      defaultWhen={toZonedInput(now, ctx.tz)}
+      trigger={
+        <Button>
+          <PhoneCallIcon /> Log call
+        </Button>
+      }
+    />
+  );
+  const filtered = Boolean(sp.status || sp.direction || sp.branch || sp.range);
+
   return (
     <>
       <PageHeader
         title="Call Logs"
         description={`${total} ${total === 1 ? "call" : "calls"} · ${range.label}`}
-        actions={
-          <CallLogDialog
-            slug={slug}
-            lookups={clientLookups(lookups)}
-            defaultWhen={toZonedInput(now, ctx.tz)}
-            trigger={
-              <Button>
-                <PhoneCallIcon /> Log call
-              </Button>
-            }
-          />
-        }
+        actions={logCall}
         search={<FilterBar filters={filters} />}
       />
 
       {error ? (
-        <EmptyState>Couldn&apos;t load calls: {error.message}</EmptyState>
+        <EmptyState
+          icon={TriangleAlertIcon}
+          tone="destructive"
+          title="Couldn't load calls"
+          action={
+            <Button variant="outline" asChild>
+              <Link href={`${base}/call-logs`}>
+                <RotateCwIcon /> Try again
+              </Link>
+            </Button>
+          }
+        >
+          {error.message}
+        </EmptyState>
+      ) : calls.length === 0 && filtered ? (
+        <EmptyState
+          icon={SearchXIcon}
+          title="No calls match these filters"
+          action={
+            <Button variant="outline" asChild>
+              <Link href={`${base}/call-logs`}>Clear filters</Link>
+            </Button>
+          }
+        >
+          Try a different status, type, branch or date range.
+        </EmptyState>
       ) : calls.length === 0 ? (
-        <EmptyState>No calls match these filters.</EmptyState>
+        <EmptyState icon={PhoneIcon} title="No calls logged yet" action={logCall}>
+          Log a call to keep its recording and remarks in one place. Calls are linked automatically to the lead or {ctx.project.contact_label.toLowerCase().replace(/s$/, "")} with the same number.
+        </EmptyState>
       ) : (
         <div className="overflow-hidden rounded-lg border bg-card">
           <Table>
             <TableHeader>
-              <TableRow className="text-[11px] tracking-wider uppercase">
-                <TableHead className="pl-4">When</TableHead>
-                <TableHead>Contact</TableHead>
-                <TableHead>Phone</TableHead>
-                <TableHead>Branch</TableHead>
-                <TableHead>Status</TableHead>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="pl-4">Contact</TableHead>
                 <TableHead>Type</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead>Handled by</TableHead>
-                <TableHead>Agent status</TableHead>
+                <TableHead>Branch</TableHead>
                 <TableHead className="text-right">Duration</TableHead>
-                <TableHead>Recording</TableHead>
-                <TableHead className="pr-4 text-right">Actions</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead className="pr-4">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {calls.map((c) => {
                 const name = c.contact_name || c.phone;
                 const href = c.lead_id ? `${base}/leads/${c.lead_id}` : c.contact_id ? `${base}/contacts/${c.contact_id}` : null;
+                const DirectionIcon = c.direction === "incoming" ? PhoneIncomingIcon : PhoneOutgoingIcon;
+                const recording = recordings.get(c.id);
                 return (
                   <TableRow key={c.id}>
-                    <TableCell className="pl-4 whitespace-nowrap text-muted-foreground">{fmt.dateTime(c.called_at, ctx.tz)}</TableCell>
-                    <TableCell className="max-w-48 truncate font-medium">
-                      {href ? (
-                        <Link href={href} className="text-info hover:underline">
-                          {name}
-                        </Link>
-                      ) : (
-                        name
-                      )}
+                    <TableCell className="max-w-56 py-2.5 pl-4">
+                      <div className="truncate font-medium">
+                        {href ? (
+                          <Link href={href} className="hover:underline">
+                            {name}
+                          </Link>
+                        ) : (
+                          name
+                        )}
+                      </div>
+                      {c.contact_name && <div className="text-xs text-muted-foreground tabular-nums">{c.phone}</div>}
                     </TableCell>
-                    <TableCell className="font-mono text-xs whitespace-nowrap">{c.phone}</TableCell>
-                    <TableCell className="max-w-40 truncate">{branchName(c.branch_id)}</TableCell>
+                    <TableCell>
+                      <span className="inline-flex items-center gap-1.5 capitalize">
+                        <DirectionIcon className="size-3.5 text-muted-foreground" />
+                        {c.direction}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <CallBadge status={c.status} />
                     </TableCell>
-                    <TableCell className="capitalize">{c.direction}</TableCell>
-                    <TableCell className="max-w-40 truncate">{c.handled_by ?? "—"}</TableCell>
-                    <TableCell>
-                      {c.agent_status ? (
-                        <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                          {c.agent_status}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
+                    <TableCell className="max-w-44">
+                      <div className="truncate">{c.handled_by ?? "—"}</div>
+                      {c.agent_status && <div className="truncate text-xs text-muted-foreground capitalize">{c.agent_status.toLowerCase()}</div>}
                     </TableCell>
+                    <TableCell className="max-w-40 truncate text-muted-foreground">{branchName(c.branch_id)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatDuration(c.duration_seconds)}</TableCell>
-                    <TableCell>
-                      {c.recording_url && /^https?:\/\//i.test(c.recording_url) ? (
-                        <a
-                          href={c.recording_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-info hover:underline"
-                        >
-                          <PlayCircleIcon className="size-4" /> Play
-                        </a>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
+                    <TableCell className="text-muted-foreground">{fmt.dateTime(c.called_at, ctx.tz)}</TableCell>
                     <TableCell className="pr-4">
-                      <CallRowActions slug={slug} callId={c.id} hasLead={Boolean(c.lead_id)} canDelete={ctx.canDelete} />
+                      <div className="flex items-center justify-end gap-1">
+                        {c.remarks && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button variant="ghost" size="icon-sm" aria-label="Remarks">
+                                <MessageSquareTextIcon />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-72 whitespace-pre-wrap">{c.remarks}</TooltipContent>
+                          </Tooltip>
+                        )}
+                        {recording && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button variant="ghost" size="icon-sm" asChild>
+                                <a href={recording} target="_blank" rel="noopener noreferrer" aria-label="Play recording">
+                                  <PlayIcon />
+                                </a>
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Play recording</TooltipContent>
+                          </Tooltip>
+                        )}
+                        <CallRowActions slug={slug} callId={c.id} hasLead={Boolean(c.lead_id)} canDelete={ctx.canDelete} />
+                      </div>
                     </TableCell>
                   </TableRow>
                 );

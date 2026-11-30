@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { AppointmentStatus, CallStatus } from "@/lib/types";
 
@@ -31,12 +32,17 @@ export function AppointmentBadge({ status }: { status: AppointmentStatus }) {
 }
 
 const CALL_COLORS: Record<CallStatus, string> = {
-  answered: "#c2a36b",
+  answered: "#22c55e",
   missed: "#ef4444",
   busy: "#f97316",
   failed: "#78716c",
 };
 
 export function CallBadge({ status }: { status: CallStatus }) {
-  return <ColorBadge color={CALL_COLORS[status]} className="tracking-wider uppercase">{status}</ColorBadge>;
+  return (
+    <Badge variant="outline" className="gap-1.5 font-normal capitalize">
+      <span className="size-1.5 rounded-full" style={{ backgroundColor: CALL_COLORS[status] }} />
+      {status}
+    </Badge>
+  );
 }

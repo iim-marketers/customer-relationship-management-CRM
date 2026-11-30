@@ -34,20 +34,45 @@ export function Panel({
 export function EmptyState({
   children,
   icon: Icon,
+  title,
+  action,
+  tone = "default",
   className,
 }: {
-  children: React.ReactNode;
+  children?: React.ReactNode;
   icon?: React.ComponentType<{ className?: string }>;
+  title?: React.ReactNode;
+  action?: React.ReactNode;
+  tone?: "default" | "destructive";
   className?: string;
 }) {
+  if (!title) {
+    return (
+      <div className={cn("rounded-md border border-dashed bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground", className)}>
+        {Icon && (
+          <span className="mx-auto mb-3 grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
+            <Icon className="size-5" />
+          </span>
+        )}
+        {children}
+      </div>
+    );
+  }
   return (
-    <div className={cn("rounded-md border border-dashed bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground", className)}>
+    <div className={cn("flex flex-col items-center rounded-lg border border-dashed bg-card px-6 py-16 text-center", className)}>
       {Icon && (
-        <span className="mx-auto mb-3 grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
-          <Icon className="size-5" />
+        <span
+          className={cn(
+            "mb-4 grid size-12 place-items-center rounded-full",
+            tone === "destructive" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground",
+          )}
+        >
+          <Icon className="size-6" />
         </span>
       )}
-      {children}
+      <h3 className="text-base font-semibold">{title}</h3>
+      {children && <p className="mt-1.5 max-w-md text-sm text-muted-foreground">{children}</p>}
+      {action && <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>
   );
 }

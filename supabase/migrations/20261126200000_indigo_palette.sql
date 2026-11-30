@@ -1,5 +1,3 @@
--- Replace the mauve/pink defaults with the indigo palette.
--- Only rows still using the old default colours are touched; custom colours are kept.
 alter table public.lead_stages alter column color set default '#4f46e5';
 
 update public.lead_stages set color = '#0ea5e9' where lower(color) = '#714b67';
