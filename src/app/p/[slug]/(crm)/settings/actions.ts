@@ -1,6 +1,7 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { authorizeProject } from "@/lib/project";
@@ -26,6 +27,20 @@ function friendly(message: string) {
   }
   if (message.includes("duplicate key")) return "An entry with that name already exists.";
   return message;
+}
+
+const LOGO_BUCKET = "project-logos";
+
+async function pruneLogos(supabase: Pick<SupabaseClient, "storage">, projectId: string, keepUrl: string | null) {
+  const storage = supabase.storage.from(LOGO_BUCKET);
+  const { data } = await storage.list(projectId);
+  const stale = (data ?? [])
+    .map((f) => `${projectId}/${f.name}`)
+    .filter((path) => !keepUrl || storage.getPublicUrl(path).data.publicUrl !== keepUrl);
+  if (stale.length) {
+    const { error } = await storage.remove(stale);
+    if (error) console.error("pruneLogos:", error.message);
+  }
 }
 
 export async function updateProjectProfile(slug: string, formData: FormData) {
@@ -55,6 +70,7 @@ export async function updateProjectProfile(slug: string, formData: FormData) {
       })
       .eq("id", ctx.project.id);
     if (error) return { ok: false, error: error.message };
+    await pruneLogos(ctx.supabase, ctx.project.id, logo);
     return { ok: true, message: "Project updated" };
   });
 }
@@ -77,6 +93,7 @@ export async function deleteProject(slug: string, confirmSlug: string) {
 
     const { error } = await ctx.supabase.from("projects").delete().eq("id", ctx.project.id);
     if (error) return { ok: false, error: error.message };
+    await pruneLogos(admin, ctx.project.id, null);
 
     await ctx.supabase.auth.signOut();
     for (const { user_id } of members ?? []) {

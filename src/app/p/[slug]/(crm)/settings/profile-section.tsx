@@ -1,8 +1,10 @@
 "use client";
 
-import { TriangleAlertIcon } from "lucide-react";
-import { useState } from "react";
-import { SelectField, TextField } from "@/components/crm/fields";
+import { ImageUpIcon, Loader2Icon, TriangleAlertIcon } from "lucide-react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { Field, SelectField, TextField } from "@/components/crm/fields";
+import { ProjectLogo } from "@/components/crm/project-logo";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
 import { SubmitButton } from "@/components/submit-button";
 import {
@@ -18,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { INDUSTRIES } from "@/lib/industries";
+import { createClient } from "@/lib/supabase/client";
 import type { Project } from "@/lib/types";
 import { deleteProject, updateProjectProfile } from "./actions";
 import { TIMEZONES } from "./master-config";
@@ -48,7 +51,7 @@ export function ProfileSection({ project, isAdmin, isOwner }: { project: Project
             defaultValue={project.industry}
           />
           <SelectField label="Timezone" name="timezone" options={zones.map((z) => ({ value: z, label: z.replace("_", " ") }))} defaultValue={project.timezone} />
-          <TextField label="Logo URL" name="logo_url" type="url" value={logo} onChange={(e) => setLogo(e.target.value)} placeholder="https://…/logo.png" />
+          <LogoField projectId={project.id} name={name} value={logo} onChange={setLogo} disabled={!isAdmin} />
           {isAdmin && (
             <SubmitButton pending={pending} className="sm:col-span-2 sm:justify-self-start">
               Save changes
@@ -59,6 +62,74 @@ export function ProfileSection({ project, isAdmin, isOwner }: { project: Project
 
       {isOwner && <DangerZone slug={project.slug} />}
     </div>
+  );
+}
+
+const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
+function LogoField({
+  projectId,
+  name,
+  value,
+  onChange,
+  disabled,
+}: {
+  projectId: string;
+  name: string;
+  value: string;
+  onChange: (url: string) => void;
+  disabled: boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const upload = async (file: File) => {
+    const ext = LOGO_TYPES[file.type];
+    if (!ext) return toast.error("Use a PNG, JPG or WebP image");
+    if (file.size > LOGO_MAX_BYTES) return toast.error("Logo must be 2 MB or smaller");
+    setUploading(true);
+    const storage = createClient().storage.from("project-logos");
+    const path = `${projectId}/logo-${Date.now()}.${ext}`;
+    const { error } = await storage.upload(path, file, { contentType: file.type, cacheControl: "31536000" });
+    setUploading(false);
+    if (error) return toast.error(`Upload failed: ${error.message}`);
+    onChange(storage.getPublicUrl(path).data.publicUrl);
+    toast.success("Logo uploaded. Save changes to apply it.");
+  };
+
+  return (
+    <Field label="Logo" className="sm:col-span-2">
+      <input type="hidden" name="logo_url" value={value} />
+      <input
+        ref={input}
+        type="file"
+        accept={Object.keys(LOGO_TYPES).join(",")}
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) upload(file);
+        }}
+      />
+      <div className="flex items-center gap-4">
+        <ProjectLogo project={{ name, logo_url: value || null }} className="size-14 border" />
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={disabled || uploading} onClick={() => input.current?.click()}>
+              {uploading ? <Loader2Icon className="animate-spin" /> : <ImageUpIcon />}
+              {uploading ? "Uploading…" : value ? "Replace" : "Upload logo"}
+            </Button>
+            {value && (
+              <Button type="button" variant="ghost" size="sm" disabled={disabled || uploading} onClick={() => onChange("")}>
+                Remove
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">PNG, JPG or WebP, up to 2 MB. A square image works best.</p>
+        </div>
+      </div>
+    </Field>
   );
 }
 
