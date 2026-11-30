@@ -4,7 +4,7 @@ import { ArrowRightLeftIcon, CheckIcon, Trash2Icon, UserCheckIcon } from "lucide
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { addLeadNote, convertLead, deleteLead, moveLeadStage, setFollowUp } from "@/app/p/[slug]/(crm)/actions";
+import { addLeadNote, convertLead, deleteLead, setFollowUp, toggleTask } from "@/app/p/[slug]/(crm)/actions";
 import { DateTimePicker } from "@/components/crm/date-time-picker";
 import { useAction } from "@/components/crm/use-action";
 import {
@@ -20,79 +20,20 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import type { Stage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function StagePills({ slug, leadId, stages, current }: { slug: string; leadId: string; stages: Stage[]; current: string }) {
-  const { pending, run } = useAction();
-  const [optimistic, setOptimistic] = useState(current);
-  return (
-    <div className={cn("o-statusbar", pending && "opacity-70")}>
-      {stages.map((s) => {
-        const active = s.id === optimistic;
-        return (
-          <button
-            key={s.id}
-            disabled={pending || active}
-            aria-current={active ? "step" : undefined}
-            onClick={() => {
-              setOptimistic(s.id);
-              run(() => moveLeadStage(slug, leadId, s.id)).then((r) => !r.ok && setOptimistic(current));
-            }}
-            className={cn(
-              "flex shrink-0 items-center gap-1.5 py-1.5 text-sm whitespace-nowrap transition-colors",
-              active ? "bg-primary font-semibold text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground",
-            )}
-          >
-            {active && <CheckIcon className="size-3.5" />}
-            {s.name}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-export function FollowUpEditor({ slug, leadId, value, presets }: { slug: string; leadId: string; value: string; presets: { label: string; wall: string }[] }) {
+export function FollowUpEditor({ slug, leadId, value, tz }: { slug: string; leadId: string; value: string; tz: string }) {
   const { pending, run } = useAction();
   const [wall, setWall] = useState(value);
+  const dirty = wall !== value;
   return (
-    <div className="space-y-3">
-      <div className="flex gap-2">
-        <DateTimePicker value={wall} onChange={setWall} presets={false} placeholder="No follow-up" className="min-w-0 flex-1" />
-        <Button disabled={pending || !wall || wall === value} onClick={() => run(() => setFollowUp(slug, leadId, wall))}>
-          Save
+    <div className="flex gap-2">
+      <DateTimePicker value={wall} onChange={setWall} tz={tz} placeholder="No follow-up scheduled" className="min-w-0 flex-1" />
+      {dirty && (
+        <Button disabled={pending} onClick={() => run(() => setFollowUp(slug, leadId, wall || null))}>
+          {wall ? "Save" : "Clear"}
         </Button>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {presets.map((p) => (
-          <Button
-            key={p.label}
-            variant="outline"
-            size="sm"
-            disabled={pending}
-            onClick={() => {
-              setWall(p.wall);
-              run(() => setFollowUp(slug, leadId, p.wall));
-            }}
-          >
-            {p.label}
-          </Button>
-        ))}
-        {value && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={() => {
-              setWall("");
-              run(() => setFollowUp(slug, leadId, null));
-            }}
-          >
-            Clear
-          </Button>
-        )}
-      </div>
+      )}
     </div>
   );
 }
@@ -106,12 +47,18 @@ export function NoteComposer({ slug, leadId }: { slug: string; leadId: string })
         e.preventDefault();
         run(() => addLeadNote(slug, leadId, body), () => setBody(""));
       }}
-      className="space-y-2"
+      className="rounded-lg border bg-card focus-within:ring-2 focus-within:ring-ring/40"
     >
-      <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder="Log an internal note…" className="bg-card" />
-      <div className="flex justify-start">
+      <Textarea
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        rows={2}
+        placeholder="Write a note…"
+        className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+      />
+      <div className="flex justify-end px-2 pb-2">
         <Button type="submit" size="sm" disabled={pending || !body.trim()}>
-          Log
+          Add note
         </Button>
       </div>
     </form>
@@ -152,7 +99,7 @@ export function DeleteLeadButton({ slug, leadId, name }: { slug: string; leadId:
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" size="icon" aria-label="Delete lead" disabled={pending}>
+        <Button variant="ghost" size="icon" aria-label="Delete lead" disabled={pending} className="text-muted-foreground hover:text-destructive">
           <Trash2Icon />
         </Button>
       </AlertDialogTrigger>
@@ -169,5 +116,23 @@ export function DeleteLeadButton({ slug, leadId, name }: { slug: string; leadId:
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+export function TaskCheck({ slug, taskId, done }: { slug: string; taskId: string; done: boolean }) {
+  const { pending, run } = useAction();
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => run(() => toggleTask(slug, taskId, !done))}
+      aria-label={done ? "Mark as not done" : "Mark as done"}
+      className={cn(
+        "grid size-5 shrink-0 place-items-center rounded-full border transition hover:border-primary disabled:opacity-50",
+        done ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40",
+      )}
+    >
+      {done && <CheckIcon className="size-3" />}
+    </button>
   );
 }

@@ -1,10 +1,16 @@
 import { io } from "next/cache";
 import {
-  CalendarCheckIcon,
+  ArrowRightIcon,
+  BellIcon,
+  CalendarIcon,
+  CalendarPlusIcon,
+  CheckIcon,
   ClipboardCheckIcon,
-  MessageSquareIcon,
   PencilIcon,
-  PhoneCallIcon,
+  PhoneIcon,
+  PhoneIncomingIcon,
+  PhoneOutgoingIcon,
+  PlayIcon,
   PlusIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -16,15 +22,23 @@ import { AppointmentDialog } from "@/components/crm/dialogs/appointment-dialog";
 import { LeadFormDialog } from "@/components/crm/dialogs/lead-form-dialog";
 import { TaskDialog } from "@/components/crm/dialogs/task-dialog";
 import { PageHeader } from "@/components/crm/page-header";
-import { EmptyState } from "@/components/crm/panel";
+import { Panel } from "@/components/crm/panel";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { addDaysYmd, fmt, formatDuration, toZonedInput, ymdInTz } from "@/lib/dates";
+import { fmt, formatDuration, toZonedInput } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
 import type { Activity, Appointment, CallLog, Lead, Task } from "@/lib/types";
 import { cn, initials } from "@/lib/utils";
-import { ContactLink, ConvertButton, DeleteLeadButton, FollowUpEditor, NoteComposer, StagePills } from "./lead-widgets";
+import {
+  ContactLink,
+  ConvertButton,
+  DeleteLeadButton,
+  FollowUpEditor,
+  NoteComposer,
+  TaskCheck,
+} from "./lead-widgets";
 
 export const metadata: Metadata = { title: "Lead" };
 
@@ -48,14 +62,6 @@ export default function LeadPage(props: Props) {
   );
 }
 
-const ACTIVITY_LABEL: Partial<Record<Activity["type"], { label: string; className: string }>> = {
-  stage_change: { label: "Stage changed", className: "text-info" },
-  enquiry: { label: "Repeat enquiry", className: "text-warning" },
-  call: { label: "Call", className: "text-success" },
-  appointment: { label: "Appointment", className: "text-chart-5" },
-  system: { label: "System", className: "text-muted-foreground" },
-};
-
 async function LeadDetail({ params }: Props) {
   const { slug, id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -63,7 +69,12 @@ async function LeadDetail({ params }: Props) {
   const { supabase, project, tz, base, user } = ctx;
   const lookups = await getLookups(slug);
 
-  const { data: lead } = await supabase.from("leads").select("*").eq("id", id).eq("project_id", project.id).maybeSingle<Lead>();
+  const { data: lead } = await supabase
+    .from("leads")
+    .select("*")
+    .eq("id", id)
+    .eq("project_id", project.id)
+    .maybeSingle<Lead>();
   if (!lead) notFound();
 
   const phoneKey = lead.phone?.replace(/\D/g, "").slice(-10);
@@ -74,8 +85,16 @@ async function LeadDetail({ params }: Props) {
       .eq("lead_id", id)
       .order("created_at", { ascending: false })
       .limit(100),
-    supabase.from("appointments").select("*").eq("lead_id", id).order("scheduled_at", { ascending: false }),
-    supabase.from("tasks").select("id, title, notes, due_at, lead_id, assigned_to, completed_at").eq("lead_id", id).order("due_at"),
+    supabase
+      .from("appointments")
+      .select("*")
+      .eq("lead_id", id)
+      .order("scheduled_at", { ascending: false }),
+    supabase
+      .from("tasks")
+      .select("id, title, notes, due_at, lead_id, assigned_to, completed_at")
+      .eq("lead_id", id)
+      .order("due_at"),
     phoneKey && phoneKey.length >= 7
       ? supabase
           .from("call_logs")
@@ -84,17 +103,28 @@ async function LeadDetail({ params }: Props) {
           .or(`lead_id.eq.${id},phone.ilike.%${phoneKey}`)
           .order("called_at", { ascending: false })
           .limit(20)
-      : supabase.from("call_logs").select("*").eq("lead_id", id).order("called_at", { ascending: false }).limit(20),
+      : supabase
+          .from("call_logs")
+          .select("*")
+          .eq("lead_id", id)
+          .order("called_at", { ascending: false })
+          .limit(20),
   ]);
 
   const cl = clientLookups(lookups);
   const singular = project.contact_label.replace(/s$/, "");
   await io();
   const now = new Date();
-  const today = ymdInTz(now, tz);
-  const nextHour = toZonedInput(new Date(now.getTime() + 3600_000), tz).slice(0, 14) + "00";
-  const overdue = lead.follow_up_at && !lead.contact_id && lead.follow_up_at < now.toISOString();
-  const find = <T extends { id: string; name: string }>(rows: T[], v: string | null) => rows.find((r) => r.id === v)?.name;
+  const nextHour =
+    toZonedInput(new Date(now.getTime() + 3600_000), tz).slice(0, 14) + "00";
+  const overdue =
+    lead.follow_up_at &&
+    !lead.contact_id &&
+    lead.follow_up_at < now.toISOString();
+  const find = <T extends { id: string; name: string }>(
+    rows: T[],
+    v: string | null,
+  ) => rows.find((r) => r.id === v)?.name;
 
   const callRows = (calls.data ?? []) as CallLog[];
   const apptRows = (appointments.data ?? []) as Appointment[];
@@ -103,44 +133,46 @@ async function LeadDetail({ params }: Props) {
   const openTasks = taskRows.filter((t) => !t.completed_at).length;
   const owner = cl.members.find((m) => m.id === lead.assigned_to);
 
-  const left: [string, React.ReactNode][] = [
-    ["Phone", lead.phone ? <a href={`tel:${lead.phone}`} className="text-info hover:underline">{lead.phone}</a> : "—"],
-    ["Email", lead.email ? <a href={`mailto:${lead.email}`} className="truncate text-info hover:underline">{lead.email}</a> : "—"],
-    ["Source", find(lookups.sources, lead.source_id) ?? "—"],
-    ["Service", find(lookups.services, lead.service_id) ?? "Not set"],
-  ];
-  const right: [string, React.ReactNode][] = [
+  const fields: [string, React.ReactNode][] = [
+    [
+      "Phone",
+      lead.phone ? (
+        <a href={`tel:${lead.phone}`} className="text-info hover:underline">
+          {lead.phone}
+        </a>
+      ) : (
+        "—"
+      ),
+    ],
+    [
+      "Email",
+      lead.email ? (
+        <a href={`mailto:${lead.email}`} className="text-info hover:underline">
+          {lead.email}
+        </a>
+      ) : (
+        "—"
+      ),
+    ],
     [
       "Salesperson",
       owner ? (
-        <span className="flex items-center gap-2">
-          <span className="grid size-5 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">{initials(owner.name)}</span>
-          {owner.name}
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
+            {initials(owner.name)}
+          </span>
+          <span className="truncate">{owner.name}</span>
         </span>
       ) : (
         "Unassigned"
       ),
     ],
+    ["Source", find(lookups.sources, lead.source_id) ?? "—"],
+    ["Service", find(lookups.services, lead.service_id) ?? "—"],
     ["Branch", find(lookups.branches, lead.branch_id) ?? "—"],
-    [
-      "Follow-up",
-      lead.follow_up_at ? (
-        <span className={cn(overdue && "font-medium text-destructive")}>{fmt.dateTime(lead.follow_up_at, tz)}</span>
-      ) : (
-        "—"
-      ),
-    ],
-    ["Enquiries", lead.enquiry_count > 1 ? <span className="font-semibold text-warning">{lead.enquiry_count} (repeat)</span> : "1"],
-    ["Created on", fmt.dateTime(lead.created_at, tz)],
   ];
 
-  const smart = [
-    { icon: PhoneCallIcon, n: callRows.length, label: "Calls" },
-    { icon: CalendarCheckIcon, n: apptRows.length, label: "Meetings" },
-    { icon: ClipboardCheckIcon, n: openTasks, label: "Tasks" },
-  ];
-
-  const messages = [
+  const messages: Message[] = [
     ...activityRows.map((a) => ({
       id: a.id,
       author: a.author?.full_name ?? a.author?.email ?? "System",
@@ -148,209 +180,73 @@ async function LeadDetail({ params }: Props) {
       body: a.body,
       type: a.type,
     })),
-    ...(lead.notes ? [{ id: "enquiry", author: "Original enquiry", at: lead.created_at, body: lead.notes, type: "enquiry" as const }] : []),
+    ...(lead.notes
+      ? [
+          {
+            id: "enquiry",
+            author: "Original enquiry",
+            at: lead.created_at,
+            body: lead.notes,
+            type: "enquiry" as const,
+          },
+        ]
+      : []),
   ];
-  const byDay = new Map<string, typeof messages>();
-  for (const m of messages) {
-    const day = fmt.date(m.at, tz);
-    byDay.set(day, [...(byDay.get(day) ?? []), m]);
+
+  const stageId = new Map(lookups.stages.map((s) => [s.name, s.id]));
+  const moves = messages
+    .filter((m) => m.type === "stage_change")
+    .map((m) => ({ at: m.at, match: MOVE.exec(m.body) }))
+    .filter((m) => m.match)
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const visits: Visit[] = [];
+  let since = lead.created_at;
+  let inStage = moves.length ? stageId.get(moves[0].match![1]) : lead.stage_id;
+  for (const m of moves) {
+    if (inStage) visits.push({ stageId: inStage, from: since, to: m.at });
+    inStage = stageId.get(m.match![2]);
+    since = m.at;
   }
+  visits.push({ stageId: lead.stage_id, from: since, to: null });
+
+  const currentIndex = lookups.stages.findIndex((s) => s.id === lead.stage_id);
+  const nowIso = now.toISOString();
+
+  const history = [
+    { value: "tasks", label: "Tasks", count: openTasks },
+    { value: "appointments", label: "Appointments", count: apptRows.length },
+    { value: "calls", label: "Calls", count: callRows.length },
+  ];
 
   return (
     <>
       <PageHeader
         breadcrumbs={[{ label: "Pipeline", href: `${base}/leads` }]}
         title={lead.name}
-        actions={ctx.canDelete && <DeleteLeadButton slug={slug} leadId={lead.id} name={lead.name} />}
-      />
-
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_460px]">
-        <div className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
-              {lead.contact_id ? (
-                <ContactLink href={`${base}/contacts/${lead.contact_id}`} label={singular.toLowerCase()} />
-              ) : (
-                <ConvertButton slug={slug} leadId={lead.id} label={singular.toLowerCase()} />
-              )}
-              <AppointmentDialog
-                slug={slug}
-                projectId={project.id}
-                contactLabel={project.contact_label}
-                lookups={cl}
-                defaultWhen={nextHour}
-                record={{ kind: "lead", id: lead.id, name: lead.name, phone: lead.phone }}
-                defaults={{ branch_id: lead.branch_id, service_id: lead.service_id, assigned_to: lead.assigned_to }}
-                trigger={<Button variant="secondary">Book appointment</Button>}
-              />
-              <LeadFormDialog
-                slug={slug}
-                tz={tz}
-                lookups={cl}
-                lead={lead}
-                trigger={
-                  <Button variant="secondary">
-                    <PencilIcon /> Edit
-                  </Button>
-                }
-              />
-            </div>
-            <div className="max-w-full">
-              <StagePills slug={slug} leadId={lead.id} stages={lookups.stages} current={lead.stage_id} />
-            </div>
-          </div>
-
-          <div className="relative overflow-hidden rounded-md border bg-card shadow-sm">
-            {lead.contact_id && (
-              <div className="pointer-events-none absolute top-0 right-0 z-10 size-28 overflow-hidden">
-                <div className="absolute top-6 -right-10 w-40 rotate-45 bg-success py-1 text-center text-xs font-bold tracking-wider text-white uppercase shadow">
-                  Converted
-                </div>
-              </div>
+        description={
+          <>
+            Added {fmt.dateTime(lead.created_at, tz)}
+            {lead.enquiry_count > 1 && (
+              <span className="font-medium text-warning">
+                {" "}
+                · Enquired {lead.enquiry_count} times
+              </span>
             )}
-
-            <div className={cn("flex flex-wrap justify-end border-b", lead.contact_id && "sm:pr-20")}>
-              {smart.map((b) => (
-                <div key={b.label} className="flex min-w-32 items-center gap-2.5 border-l px-4 py-2 first:border-l-0 sm:first:border-l">
-                  <b.icon className="size-5 text-muted-foreground" />
-                  <div className="leading-tight">
-                    <div className="text-sm font-semibold tabular-nums text-info">{b.n}</div>
-                    <div className="text-xs text-muted-foreground">{b.label}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="p-5 sm:px-8 sm:py-6">
-              <div className="text-xs font-medium text-muted-foreground">Lead</div>
-              <h2 className="mb-6 text-2xl font-semibold tracking-tight break-words sm:text-3xl">{lead.name}</h2>
-
-              <div className="grid gap-x-12 gap-y-2 md:grid-cols-2">
-                {[left, right].map((group, i) => (
-                  <dl key={i} className="grid grid-cols-[7.5rem_minmax(0,1fr)] content-start gap-y-2.5 text-sm">
-                    {group.map(([k, v]) => (
-                      <div key={k} className="contents">
-                        <dt className="font-semibold">{k}</dt>
-                        <dd className="min-w-0 truncate border-b border-transparent">{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                ))}
-              </div>
-
-              <Tabs defaultValue="follow-up" className="mt-8">
-                <TabsList variant="line" className="h-auto w-full justify-start gap-0 overflow-x-auto rounded-none border-b p-0">
-                  {[
-                    ["follow-up", "Follow-up"],
-                    ["calls", `Calls (${callRows.length})`],
-                    ["appointments", `Appointments (${apptRows.length})`],
-                    ["tasks", `Tasks (${taskRows.length})`],
-                  ].map(([v, label]) => (
-                    <TabsTrigger
-                      key={v}
-                      value={v}
-                      className="-mb-px h-auto flex-none rounded-none rounded-t-md border border-transparent px-4 py-2 after:hidden data-active:border-border data-active:border-b-card data-active:bg-card data-active:text-foreground"
-                    >
-                      {label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-
-                <TabsContent value="follow-up" className="pt-4">
-                  {lead.follow_up_at && (
-                    <p className={cn("mb-3 text-sm", overdue ? "font-medium text-destructive" : "text-muted-foreground")}>
-                      {overdue ? "Overdue since " : "Scheduled for "}
-                      {fmt.dateTime(lead.follow_up_at, tz)}
-                    </p>
-                  )}
-                  <FollowUpEditor
-                    slug={slug}
-                    leadId={lead.id}
-                    value={toZonedInput(lead.follow_up_at, tz)}
-                    presets={[
-                      { label: "In 1 hour", wall: nextHour },
-                      { label: "Tomorrow 10:00", wall: `${addDaysYmd(today, 1)}T10:00` },
-                      { label: "In 3 days", wall: `${addDaysYmd(today, 3)}T10:00` },
-                      { label: "Next week", wall: `${addDaysYmd(today, 7)}T10:00` },
-                    ]}
-                  />
-                </TabsContent>
-
-                <TabsContent value="calls" className="pt-2">
-                  {callRows.length === 0 ? (
-                    <EmptyState className="mt-2">No calls logged for this number.</EmptyState>
-                  ) : (
-                    <ul className="divide-y">
-                      {callRows.map((c) => (
-                        <li key={c.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
-                          <CallBadge status={c.status} />
-                          <span className="capitalize">{c.direction}</span>
-                          <span className="text-muted-foreground">{formatDuration(c.duration_seconds)}</span>
-                          <span className="truncate text-muted-foreground">{c.handled_by}</span>
-                          <span className="ml-auto text-muted-foreground">{fmt.dateTime(c.called_at, tz)}</span>
-                          {c.recording_url && (
-                            <a href={c.recording_url} target="_blank" rel="noreferrer" className="font-medium text-info hover:underline">
-                              Play
-                            </a>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </TabsContent>
-
-                <TabsContent value="appointments" className="pt-2">
-                  {apptRows.length === 0 ? (
-                    <EmptyState className="mt-2">No appointments yet.</EmptyState>
-                  ) : (
-                    <ul className="divide-y">
-                      {apptRows.map((a) => (
-                        <li key={a.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                          <div>
-                            <div className="font-medium">{fmt.dateTime(a.scheduled_at, tz)}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {[find(lookups.branches, a.branch_id), find(lookups.services, a.service_id)].filter(Boolean).join(" · ") ||
-                                `${a.duration_minutes} min`}
-                            </div>
-                          </div>
-                          <AppointmentStatusMenu slug={slug} id={a.id} status={a.status} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </TabsContent>
-
-                <TabsContent value="tasks" className="pt-2">
-                  {taskRows.length === 0 ? (
-                    <EmptyState className="mt-2">No tasks.</EmptyState>
-                  ) : (
-                    <ul className="divide-y">
-                      {taskRows.map((t) => (
-                        <li key={t.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                          <span className={cn("truncate", t.completed_at && "text-muted-foreground line-through")}>{t.title}</span>
-                          <span
-                            className={cn(
-                              "shrink-0 text-xs",
-                              !t.completed_at && t.due_at < now.toISOString() ? "text-destructive" : "text-muted-foreground",
-                            )}
-                          >
-                            {fmt.dateTime(t.due_at, tz)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </TabsContent>
-              </Tabs>
-            </div>
-          </div>
-        </div>
-
-        <aside className="min-w-0 xl:sticky xl:top-16">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground">
-              <MessageSquareIcon className="size-4" /> Log note
-            </span>
+          </>
+        }
+        actions={
+          <>
+            <LeadFormDialog
+              slug={slug}
+              tz={tz}
+              lookups={cl}
+              lead={lead}
+              trigger={
+                <Button variant="outline">
+                  <PencilIcon /> Edit
+                </Button>
+              }
+            />
             <TaskDialog
               slug={slug}
               projectId={project.id}
@@ -358,53 +254,436 @@ async function LeadDetail({ params }: Props) {
               lookups={cl}
               currentUserId={user.id}
               defaultDue={nextHour}
-              lead={{ kind: "lead", id: lead.id, name: lead.name, phone: lead.phone }}
+              lead={{
+                kind: "lead",
+                id: lead.id,
+                name: lead.name,
+                phone: lead.phone,
+              }}
               trigger={
-                <Button variant="secondary">
-                  <PlusIcon /> Activity
+                <Button variant="outline">
+                  <PlusIcon /> Task
                 </Button>
               }
             />
-            <span className="ml-auto text-xs text-muted-foreground">{messages.length} messages</span>
-          </div>
-          <NoteComposer slug={slug} leadId={lead.id} />
+            <AppointmentDialog
+              slug={slug}
+              projectId={project.id}
+              contactLabel={project.contact_label}
+              lookups={cl}
+              defaultWhen={nextHour}
+              record={{
+                kind: "lead",
+                id: lead.id,
+                name: lead.name,
+                phone: lead.phone,
+              }}
+              defaults={{
+                branch_id: lead.branch_id,
+                service_id: lead.service_id,
+                assigned_to: lead.assigned_to,
+              }}
+              trigger={
+                <Button variant="outline">
+                  <CalendarPlusIcon /> Book appointment
+                </Button>
+              }
+            />
+            {lead.contact_id ? (
+              <ContactLink
+                href={`${base}/contacts/${lead.contact_id}`}
+                label={singular.toLowerCase()}
+              />
+            ) : (
+              <ConvertButton
+                slug={slug}
+                leadId={lead.id}
+                label={singular.toLowerCase()}
+              />
+            )}
+            {ctx.canDelete && (
+              <DeleteLeadButton slug={slug} leadId={lead.id} name={lead.name} />
+            )}
+          </>
+        }
+      />
 
-          <div className="mt-4">
-            {messages.length === 0 && <EmptyState>No activity yet.</EmptyState>}
-            {[...byDay.entries()].map(([day, rows]) => (
-              <section key={day}>
-                <div className="my-3 flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="h-px flex-1 bg-border" />
-                  {day}
-                  <span className="h-px flex-1 bg-border" />
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
+        <Panel className="min-w-0" bodyClassName="p-0">
+          <Tabs defaultValue={lead.stage_id} className="gap-0">
+            <div className="border-b p-3">
+              <TabsList className="h-auto w-full justify-start overflow-x-auto p-1 [scrollbar-width:none]">
+                {lookups.stages.map((s, i) => (
+                  <TabsTrigger
+                    key={s.id}
+                    value={s.id}
+                    disabled={i > currentIndex}
+                    className="flex-1 gap-1.5 px-3 py-1.5 font-normal data-active:font-medium"
+                  >
+                    {i < currentIndex && (
+                      <CheckIcon className="size-3.5 text-primary" />
+                    )}
+                    {i === currentIndex && (
+                      <span className="size-1.5 rounded-full bg-primary" />
+                    )}
+                    {s.name}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+
+            {lookups.stages.slice(0, currentIndex + 1).map((s) => {
+              const isCurrent = s.id === lead.stage_id;
+              const stageVisits = visits
+                .filter((v) => v.stageId === s.id)
+                .reverse();
+              return (
+                <TabsContent key={s.id} value={s.id} className="p-5">
+                  {isCurrent && (
+                    <div className="mb-6">
+                      <NoteComposer slug={slug} leadId={lead.id} />
+                    </div>
+                  )}
+                  {stageVisits.length === 0 ? (
+                    <p className="py-16 text-center text-sm text-muted-foreground">
+                      This lead skipped the {s.name} stage.
+                    </p>
+                  ) : (
+                    <div className="space-y-8">
+                      {stageVisits.map((v) => {
+                        const items = messages.filter(
+                          (m) => m.at >= v.from && m.at <= (v.to ?? nowIso),
+                        );
+                        return (
+                          <section key={v.from}>
+                            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 border-b pb-2">
+                              <h3 className="text-sm font-medium">
+                                {fmt.dateTime(v.from, tz)} –{" "}
+                                {v.to ? fmt.dateTime(v.to, tz) : "now"}
+                              </h3>
+                              <span className="text-xs text-muted-foreground">
+                                {v.to ? "Spent " : "In stage for "}
+                                {span(v.from, v.to ?? nowIso)}
+                              </span>
+                            </div>
+                            {items.length === 0 ? (
+                              <p className="py-4 text-sm text-muted-foreground">
+                                Nothing was logged during this time.
+                              </p>
+                            ) : (
+                              <ol className="space-y-3">
+                                {items.map((m) => (
+                                  <ActivityItem key={m.id} m={m} tz={tz} />
+                                ))}
+                              </ol>
+                            )}
+                          </section>
+                        );
+                      })}
+                    </div>
+                  )}
+                </TabsContent>
+              );
+            })}
+          </Tabs>
+        </Panel>
+
+        <aside className="order-first flex min-w-0 flex-col gap-4 xl:order-none">
+          <Panel title="Details">
+            <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-3 text-sm">
+              {fields.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="min-w-0 truncate font-medium">{v}</dd>
                 </div>
-                <ol className="space-y-3">
-                  {rows.map((m) => {
-                    const meta = ACTIVITY_LABEL[m.type];
-                    return (
-                      <li key={m.id} className="flex gap-3">
-                        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-secondary text-xs font-bold text-secondary-foreground">
-                          {initials(m.author)}
+              ))}
+            </dl>
+          </Panel>
+
+          <Panel
+            title="Next follow-up"
+            icon={BellIcon}
+            action={overdue && <Badge variant="destructive">Overdue</Badge>}
+          >
+            <FollowUpEditor
+              key={lead.follow_up_at ?? "none"}
+              slug={slug}
+              leadId={lead.id}
+              tz={tz}
+              value={toZonedInput(lead.follow_up_at, tz)}
+            />
+          </Panel>
+
+          <Panel className="flex-1" bodyClassName="p-0">
+            <Tabs defaultValue="tasks" className="gap-0">
+              <div className="border-b p-3">
+                <TabsList className="h-auto w-full p-1">
+                  {history.map((h) => (
+                    <TabsTrigger
+                      key={h.value}
+                      value={h.value}
+                      className="flex-1 gap-1.5 px-2 py-1.5 font-normal data-active:font-medium"
+                    >
+                      {h.label}
+                      {h.count > 0 && (
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                          {h.count}
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                            <span className="font-semibold">{m.author}</span>
-                            <span className="text-xs text-muted-foreground">{fmt.time(m.at, tz)}</span>
-                            {meta && <span className={cn("text-xs font-medium", meta.className)}>· {meta.label}</span>}
+                      )}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </div>
+
+              <TabsContent value="tasks">
+                {taskRows.length === 0 ? (
+                  <RecordsEmpty icon={ClipboardCheckIcon}>
+                    No tasks yet
+                  </RecordsEmpty>
+                ) : (
+                  <ul className="divide-y">
+                    {taskRows.map((t) => {
+                      const late = !t.completed_at && t.due_at < nowIso;
+                      return (
+                        <li
+                          key={t.id}
+                          className="flex items-start gap-3 px-4 py-3"
+                        >
+                          <span className="pt-0.5">
+                            <TaskCheck
+                              slug={slug}
+                              taskId={t.id}
+                              done={!!t.completed_at}
+                            />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className={cn(
+                                "truncate text-sm font-medium",
+                                t.completed_at &&
+                                  "text-muted-foreground line-through",
+                              )}
+                            >
+                              {t.title}
+                            </p>
+                            <p
+                              className={cn(
+                                "mt-0.5 text-xs",
+                                late
+                                  ? "text-destructive"
+                                  : "text-muted-foreground",
+                              )}
+                            >
+                              {t.completed_at
+                                ? "Done"
+                                : late
+                                  ? "Overdue"
+                                  : "Due"}{" "}
+                              · {fmt.dateTime(t.due_at, tz)}
+                            </p>
                           </div>
-                          <p className={cn("mt-0.5 text-sm whitespace-pre-wrap break-words", m.type !== "note" && m.type !== "enquiry" && "text-muted-foreground")}>
-                            {m.body}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </TabsContent>
+
+              <TabsContent value="appointments">
+                {apptRows.length === 0 ? (
+                  <RecordsEmpty icon={CalendarIcon}>
+                    No appointments yet
+                  </RecordsEmpty>
+                ) : (
+                  <ul className="divide-y">
+                    {apptRows.map((a) => (
+                      <li
+                        key={a.id}
+                        className="flex items-center gap-3 px-4 py-3"
+                      >
+                        <RecordIcon icon={CalendarIcon} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">
+                            {fmt.dateTime(a.scheduled_at, tz)}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {[
+                              find(lookups.branches, a.branch_id),
+                              find(lookups.services, a.service_id),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || `${a.duration_minutes} min`}
                           </p>
                         </div>
+                        <AppointmentStatusMenu
+                          slug={slug}
+                          id={a.id}
+                          status={a.status}
+                        />
                       </li>
-                    );
-                  })}
-                </ol>
-              </section>
-            ))}
-          </div>
+                    ))}
+                  </ul>
+                )}
+              </TabsContent>
+
+              <TabsContent value="calls">
+                {callRows.length === 0 ? (
+                  <RecordsEmpty icon={PhoneIcon}>
+                    No calls logged for this number
+                  </RecordsEmpty>
+                ) : (
+                  <ul className="divide-y">
+                    {callRows.map((c) => (
+                      <li
+                        key={c.id}
+                        className="flex items-center gap-3 px-4 py-3"
+                      >
+                        <RecordIcon
+                          icon={
+                            c.direction === "incoming"
+                              ? PhoneIncomingIcon
+                              : PhoneOutgoingIcon
+                          }
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium capitalize">
+                            {c.direction} ·{" "}
+                            <span className="font-normal text-muted-foreground">
+                              {formatDuration(c.duration_seconds)}
+                            </span>
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {fmt.dateTime(c.called_at, tz)}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <CallBadge status={c.status} />
+                          {c.recording_url && (
+                            <Button variant="ghost" size="icon-sm" asChild>
+                              <a
+                                href={c.recording_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label="Play recording"
+                              >
+                                <PlayIcon />
+                              </a>
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </TabsContent>
+            </Tabs>
+          </Panel>
         </aside>
       </div>
     </>
+  );
+}
+
+const MOVE = /^Moved from (.+) to (.+)$/;
+
+type Message = {
+  id: string;
+  author: string;
+  at: string;
+  body: string;
+  type: Activity["type"];
+};
+type Visit = { stageId: string; from: string; to: string | null };
+
+function span(from: string, to: string) {
+  const mins = Math.max(
+    0,
+    Math.round((Date.parse(to) - Date.parse(from)) / 60_000),
+  );
+  if (mins < 60) return `${mins} min`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ${mins % 60}m`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ${hours % 24}h`;
+}
+
+function ActivityItem({ m, tz }: { m: Message; tz: string }) {
+  const time = (
+    <span className="shrink-0 text-xs text-muted-foreground">
+      {fmt.dateTime(m.at, tz)}
+    </span>
+  );
+  if (m.type !== "note" && m.type !== "enquiry") {
+    const move = m.type === "stage_change" ? MOVE.exec(m.body) : null;
+    return (
+      <li className="flex items-start text-sm text-muted-foreground">
+        <span className="grid size-7 shrink-0 place-items-center">
+          <span className="size-1.5 rounded-full bg-muted-foreground/50" />
+        </span>
+        <p className="min-w-0 flex-1 pt-1 break-words">
+          {move ? (
+            <>
+              {move[1]} <ArrowRightIcon className="inline size-3.5" />{" "}
+              <span className="font-medium text-foreground">{move[2]}</span>
+            </>
+          ) : (
+            m.body
+          )}
+          <span className="text-xs"> · {m.author}</span>
+        </p>
+        <span className="pt-1">{time}</span>
+      </li>
+    );
+  }
+  return (
+    <li className="flex gap-3">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-[10px] font-bold text-secondary-foreground">
+        {initials(m.author)}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2 text-sm">
+          <span className="font-medium">
+            {m.author}
+            {m.type === "enquiry" && (
+              <span className="font-normal text-muted-foreground">
+                {" "}
+                · enquiry
+              </span>
+            )}
+          </span>
+          {time}
+        </div>
+        <p className="mt-1 rounded-lg bg-muted/60 px-3 py-2 text-sm whitespace-pre-wrap break-words">
+          {m.body}
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function RecordIcon({
+  icon: Icon,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+}) {
+  return (
+    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
+function RecordsEmpty({
+  icon: Icon,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-4 py-8 text-sm text-muted-foreground">
+      <Icon className="size-5 opacity-60" />
+      {children}
+    </div>
   );
 }
