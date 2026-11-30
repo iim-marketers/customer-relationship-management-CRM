@@ -5,7 +5,7 @@ on conflict (id) do update
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
--- Objects live under "<project id>/…"; text compare avoids a uuid cast error on bad paths.
+-- Text compare, not a uuid cast, so a malformed path fails the check instead of erroring.
 create or replace function public.can_manage_project_files(p_name text)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (

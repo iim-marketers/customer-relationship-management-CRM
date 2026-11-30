@@ -29,6 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fmt, formatDuration, toZonedInput } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
+import { recordingLinks } from "@/lib/recordings";
 import type { Activity, Appointment, CallLog, Lead, Task } from "@/lib/types";
 import { cn, initials } from "@/lib/utils";
 import {
@@ -127,6 +128,7 @@ async function LeadDetail({ params }: Props) {
   ) => rows.find((r) => r.id === v)?.name;
 
   const callRows = (calls.data ?? []) as CallLog[];
+  const recordings = await recordingLinks(supabase, callRows);
   const apptRows = (appointments.data ?? []) as Appointment[];
   const taskRows = (tasks.data ?? []) as Task[];
   const activityRows = (activities.data ?? []) as unknown as Activity[];
@@ -555,13 +557,14 @@ async function LeadDetail({ params }: Props) {
                           <p className="mt-0.5 truncate text-xs text-muted-foreground">
                             {fmt.dateTime(c.called_at, tz)}
                           </p>
+                          {c.remarks && <p className="mt-1 line-clamp-2 text-xs whitespace-pre-wrap">{c.remarks}</p>}
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           <CallBadge status={c.status} />
-                          {c.recording_url && (
+                          {recordings.has(c.id) && (
                             <Button variant="ghost" size="icon-sm" asChild>
                               <a
-                                href={c.recording_url}
+                                href={recordings.get(c.id)}
                                 target="_blank"
                                 rel="noreferrer"
                                 aria-label="Play recording"

@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { zonedToUtc } from "@/lib/dates";
 import { authorizeProject, getLookups } from "@/lib/project";
+import { RECORDINGS_BUCKET } from "@/lib/recordings";
 import type { ActionResult, AppointmentStatus, CallDirection, CallStatus } from "@/lib/types";
 import { idOrNull, str } from "@/lib/utils";
 
@@ -295,6 +296,13 @@ export async function createCallLog(slug: string, formData: FormData) {
     const minutes = Number(formData.get("minutes")) || 0;
     const seconds = Number(formData.get("seconds")) || 0;
     const status = (str(formData.get("status")) ?? "answered") as CallStatus;
+    const remarks = str(formData.get("remarks"))?.slice(0, 2000) ?? null;
+    const recordingPath = str(formData.get("recording_path"));
+    if (recordingPath && !new RegExp(`^${ctx.project.id}/[\\w-]+\\.[a-z0-9]{1,5}$`).test(recordingPath)) {
+      return { ok: false, error: "Invalid recording file" };
+    }
+    const recordingUrl = str(formData.get("recording_url"));
+    if (recordingUrl && !/^https?:\/\//i.test(recordingUrl)) return { ok: false, error: "Recording link must start with http:// or https://" };
     const { error } = await ctx.supabase.from("call_logs").insert({
       project_id: ctx.project.id,
       phone,
@@ -307,11 +315,16 @@ export async function createCallLog(slug: string, formData: FormData) {
       handled_by: str(formData.get("handled_by")),
       branch_id: idOrNull(formData.get("branch_id")),
       duration_seconds: minutes * 60 + seconds,
-      recording_url: str(formData.get("recording_url")),
+      recording_url: recordingUrl,
+      recording_path: recordingPath,
+      remarks,
       called_at: wallToIso(formData.get("called_at"), ctx.tz) ?? new Date().toISOString(),
     });
     if (error) return { ok: false, error: error.message };
-    if (lead) await logActivity(ctx, lead.id, "call", `${status === "answered" ? "Call" : `Call (${status})`} logged`);
+    if (lead) {
+      const label = `${status === "answered" ? "Call" : `Call (${status})`} logged`;
+      await logActivity(ctx, lead.id, "call", remarks ? `${label}: ${remarks}` : label);
+    }
     return { ok: true, message: "Call logged" };
   });
 }
@@ -344,8 +357,15 @@ export async function createLeadFromCall(slug: string, callId: string) {
 export async function deleteCallLog(slug: string, callId: string) {
   return run(async () => {
     const ctx = await authorizeProject(slug, { manager: true });
-    const { error } = await ctx.supabase.from("call_logs").delete().eq("id", callId).eq("project_id", ctx.project.id);
+    const { data: call, error } = await ctx.supabase
+      .from("call_logs")
+      .delete()
+      .eq("id", callId)
+      .eq("project_id", ctx.project.id)
+      .select("recording_path")
+      .maybeSingle();
     if (error) return { ok: false, error: error.message };
+    if (call?.recording_path) await ctx.supabase.storage.from(RECORDINGS_BUCKET).remove([call.recording_path]);
     return { ok: true, message: "Call log deleted" };
   });
 }

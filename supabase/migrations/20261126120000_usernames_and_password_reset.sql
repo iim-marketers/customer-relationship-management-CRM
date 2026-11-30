@@ -1,5 +1,3 @@
-
--- Optional: team members added from Settings sign in by email.
 alter table public.profiles
   add column username text unique
   check (username ~ '^[a-z0-9_]{3,30}$');

@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmt, formatDuration, toZonedInput } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
+import { recordingLinks } from "@/lib/recordings";
 import type { Appointment, CallLog, Contact } from "@/lib/types";
 import { ContactFormDialog } from "../contact-form-dialog";
 import { singularOf } from "../labels";
@@ -95,7 +96,7 @@ async function ContactDetail({ params }: { params: Params }) {
       .limit(50),
     ctx.supabase
       .from("call_logs")
-      .select("id, lead_id, contact_id, contact_name, phone, direction, status, agent_status, handled_by, branch_id, duration_seconds, recording_url, called_at")
+      .select("id, lead_id, contact_id, contact_name, phone, direction, status, agent_status, handled_by, branch_id, duration_seconds, recording_url, recording_path, remarks, called_at")
       .eq("project_id", ctx.project.id)
       .or(callFilter)
       .order("called_at", { ascending: false })
@@ -103,6 +104,7 @@ async function ContactDetail({ params }: { params: Params }) {
   ]);
   const appointments = (apptRows ?? []) as Appointment[];
   const calls = (callRows ?? []) as CallLog[];
+  const recordings = await recordingLinks(ctx.supabase, calls);
 
   const singular = singularOf(ctx.project.contact_label);
   const nameOf = <T extends { id: string; name: string }>(list: T[], v: string | null) => list.find((x) => x.id === v)?.name;
@@ -244,10 +246,11 @@ async function ContactDetail({ params }: { params: Params }) {
                       <div className="truncate text-xs text-muted-foreground">
                         {[formatDuration(c.duration_seconds), c.handled_by].filter(Boolean).join(" · ")}
                       </div>
+                      {c.remarks && <p className="mt-1 line-clamp-2 text-xs whitespace-pre-wrap">{c.remarks}</p>}
                     </div>
                     <div className="flex items-center gap-3">
-                      {c.recording_url && /^https?:\/\//i.test(c.recording_url) && (
-                        <a href={c.recording_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-info hover:underline">
+                      {recordings.has(c.id) && (
+                        <a href={recordings.get(c.id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-info hover:underline">
                           <PlayCircleIcon className="size-4" /> Play
                         </a>
                       )}

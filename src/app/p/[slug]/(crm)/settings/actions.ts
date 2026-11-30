@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { authorizeProject } from "@/lib/project";
+import { RECORDINGS_BUCKET } from "@/lib/recordings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionResult, MemberRole } from "@/lib/types";
 import { idOrNull, str } from "@/lib/utils";
@@ -40,6 +41,16 @@ async function pruneLogos(supabase: Pick<SupabaseClient, "storage">, projectId: 
   if (stale.length) {
     const { error } = await storage.remove(stale);
     if (error) console.error("pruneLogos:", error.message);
+  }
+}
+
+async function emptyFolder(supabase: Pick<SupabaseClient, "storage">, bucket: string, folder: string) {
+  const storage = supabase.storage.from(bucket);
+  for (;;) {
+    const { data, error } = await storage.list(folder, { limit: 1000 });
+    if (error || !data?.length) return;
+    const { error: removeError } = await storage.remove(data.map((f) => `${folder}/${f.name}`));
+    if (removeError) return console.error(`emptyFolder(${bucket}):`, removeError.message);
   }
 }
 
@@ -94,6 +105,7 @@ export async function deleteProject(slug: string, confirmSlug: string) {
     const { error } = await ctx.supabase.from("projects").delete().eq("id", ctx.project.id);
     if (error) return { ok: false, error: error.message };
     await pruneLogos(admin, ctx.project.id, null);
+    await emptyFolder(admin, RECORDINGS_BUCKET, ctx.project.id);
 
     await ctx.supabase.auth.signOut();
     for (const { user_id } of members ?? []) {

@@ -118,6 +118,8 @@ export type CallLog = {
   branch_id: string | null;
   duration_seconds: number;
   recording_url: string | null;
+  recording_path: string | null;
+  remarks: string | null;
   called_at: string;
 };
 
