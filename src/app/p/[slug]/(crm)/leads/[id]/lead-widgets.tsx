@@ -54,11 +54,16 @@ export function NoteComposer({ slug, leadId }: { slug: string; leadId: string })
         onChange={(e) => setBody(e.target.value)}
         rows={2}
         placeholder="Write a note…"
-        className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+        className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
       />
       <div className="flex justify-end px-2 pb-2">
-        <Button type="submit" size="sm" disabled={pending || !body.trim()}>
-          Add note
+        <Button
+          type="submit"
+          size="sm"
+          disabled={pending || !body.trim()}
+          className="dark:disabled:bg-muted dark:disabled:text-muted-foreground dark:disabled:opacity-100"
+        >
+          <span className="mt-0.5">Add note</span>
         </Button>
       </div>
     </form>
