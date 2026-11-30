@@ -32,7 +32,7 @@ export function DeleteContactButton({ slug, contactId, name }: { slug: string; c
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Their appointments and calls are kept but unlinked. Leads that converted into this record stay in the pipeline.
+            Appointments booked only for this record are deleted. Calls, and appointments that also belong to a lead, are kept but unlinked. Leads that converted into this record stay in the pipeline.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

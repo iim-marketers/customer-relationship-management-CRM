@@ -1,6 +1,7 @@
 "use client";
 
 import { ImageUpIcon, Loader2Icon, TriangleAlertIcon } from "lucide-react";
+import { storageError } from "@/lib/errors";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Field, SelectField, TextField } from "@/components/crm/fields";
@@ -93,7 +94,7 @@ function LogoField({
     const path = `${projectId}/logo-${Date.now()}.${ext}`;
     const { error } = await storage.upload(path, file, { contentType: file.type, cacheControl: "31536000" });
     setUploading(false);
-    if (error) return toast.error(`Upload failed: ${error.message}`);
+    if (error) return toast.error(storageError(error));
     onChange(storage.getPublicUrl(path).data.publicUrl);
     toast.success("Logo uploaded. Save changes to apply it.");
   };

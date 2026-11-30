@@ -1,11 +1,15 @@
 import { io } from "next/cache";
+import { dbError } from "@/lib/errors";
+import { pageWindow } from "@/lib/pagination";
+import { parseSort } from "@/lib/sorting";
 import { PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { FilterBar } from "@/components/crm/filter-bar";
+import { ActiveFilters, FilterBar } from "@/components/crm/filter-bar";
 import { PageHeader } from "@/components/crm/page-header";
-import { Pager, pageWindow } from "@/components/crm/pager";
+import { TablePagination } from "@/components/crm/table-pagination";
+import { SortableHead } from "@/components/crm/sortable-head";
 import { EmptyState } from "@/components/crm/panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,6 +23,8 @@ import { singularOf } from "./labels";
 export const metadata: Metadata = { title: "Records" };
 
 type Params = Promise<{ slug: string }>;
+const CONTACT_SORTS = ["name", "phone", "created"] as const;
+
 type Search = Promise<Record<string, string | undefined>>;
 
 export default function ContactsPage({ params, searchParams }: { params: Params; searchParams: Search }) {
@@ -44,7 +50,9 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
   const lookups = await getLookups(slug);
   await io();
   const range = resolveRange(sp.range, ctx.tz, new Date());
-  const { page, from, to } = pageWindow(sp.page);
+  const { page, size, from, to } = pageWindow(sp);
+  const sort = parseSort(sp, CONTACT_SORTS, { key: "created", dir: "desc" });
+  const sortColumn = { name: "name", phone: "phone", created: "created_at" }[sort.key];
   const label = ctx.project.contact_label;
   const singular = singularOf(label);
 
@@ -54,7 +62,8 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
       count: "exact",
     })
     .eq("project_id", ctx.project.id)
-    .order("created_at", { ascending: false })
+    .order(sortColumn, { ascending: sort.ascending, nullsFirst: false })
+    .order("id")
     .range(from, to);
   if (sp.branch) query = query.eq("branch_id", sp.branch);
   if (sp.assigned) query = query.eq("assigned_to", sp.assigned);
@@ -66,6 +75,7 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
   const rows = (data ?? []) as unknown as (Contact & { appointments: { count: number }[] })[];
   const total = count ?? 0;
   const base = `/p/${slug}`;
+  const sortProps = { sort: { key: sort.key, dir: sort.dir }, pathname: `${base}/contacts`, searchParams: sp };
   const nameOf = <T extends { id: string; name: string }>(list: T[], id: string | null) => list.find((x) => x.id === id)?.name;
 
   const filters = [
@@ -94,9 +104,10 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
         }
         search={<FilterBar filters={filters} />}
       />
+      <ActiveFilters filters={filters} className="-mt-1 mb-4 flex-wrap" />
 
       {error ? (
-        <EmptyState>Couldn&apos;t load {label.toLowerCase()}: {error.message}</EmptyState>
+        <EmptyState>Couldn&apos;t load {label.toLowerCase()}. {dbError(error)}</EmptyState>
       ) : rows.length === 0 ? (
         <EmptyState>
           No {label.toLowerCase()} here yet. Converting a lead adds them automatically.
@@ -106,13 +117,13 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
           <Table>
             <TableHeader>
               <TableRow className="text-[11px] tracking-wider uppercase">
-                <TableHead className="pl-4">{singular}</TableHead>
-                <TableHead>Phone</TableHead>
+                <SortableHead label={singular} sortKey="name" className="pl-4" {...sortProps} />
+                <SortableHead label="Phone" sortKey="phone" {...sortProps} />
                 <TableHead>Branch</TableHead>
                 <TableHead>Assigned to</TableHead>
                 <TableHead>Service</TableHead>
                 <TableHead className="text-right">Appointments</TableHead>
-                <TableHead className="pr-4">Since</TableHead>
+                <SortableHead label="Since" sortKey="created" firstDir="desc" className="pr-4" {...sortProps} />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -133,9 +144,9 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
               ))}
             </TableBody>
           </Table>
+          <TablePagination pathname={`${base}/contacts`} searchParams={sp} page={page} size={size} total={total} noun={label.toLowerCase()} />
         </div>
       )}
-      <Pager pathname={`${base}/contacts`} searchParams={sp} page={page} total={total} />
     </>
   );
 }

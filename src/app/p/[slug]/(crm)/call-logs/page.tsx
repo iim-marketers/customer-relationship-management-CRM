@@ -1,4 +1,7 @@
 import { io } from "next/cache";
+import { dbError } from "@/lib/errors";
+import { pageWindow } from "@/lib/pagination";
+import { parseSort } from "@/lib/sorting";
 import {
   MessageSquareTextIcon,
   PhoneCallIcon,
@@ -14,9 +17,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CallBadge } from "@/components/crm/badges";
-import { FilterBar } from "@/components/crm/filter-bar";
+import { ActiveFilters, FilterBar } from "@/components/crm/filter-bar";
 import { PageHeader } from "@/components/crm/page-header";
-import { Pager, pageWindow } from "@/components/crm/pager";
+import { TablePagination } from "@/components/crm/table-pagination";
+import { SortableHead } from "@/components/crm/sortable-head";
 import { EmptyState } from "@/components/crm/panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,6 +38,7 @@ export const metadata: Metadata = { title: "Call Logs" };
 type Params = Promise<{ slug: string }>;
 type Search = Promise<Record<string, string | undefined>>;
 
+const CALL_SORTS = ["contact", "type", "status", "handled", "duration", "date"] as const;
 const STATUSES = ["answered", "missed", "busy", "failed"] as const;
 const DIRECTIONS = ["incoming", "outgoing"] as const;
 
@@ -53,7 +58,9 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   await io();
   const now = new Date();
   const range = resolveRange(sp.range, ctx.tz, now);
-  const { page, from, to } = pageWindow(sp.page);
+  const { page, size, from, to } = pageWindow(sp);
+  const sort = parseSort(sp, CALL_SORTS, { key: "date", dir: "desc" });
+  const sortColumn = { contact: "contact_name", type: "direction", status: "status", handled: "handled_by", duration: "duration_seconds", date: "called_at" }[sort.key];
 
   let query = ctx.supabase
     .from("call_logs")
@@ -62,6 +69,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
       { count: "exact" },
     )
     .eq("project_id", ctx.project.id)
+    .order(sortColumn, { ascending: sort.ascending, nullsFirst: false })
     .order("called_at", { ascending: false })
     .range(from, to);
   if (sp.status && (STATUSES as readonly string[]).includes(sp.status)) query = query.eq("status", sp.status);
@@ -76,6 +84,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   const recordings = await recordingLinks(ctx.supabase, calls);
   const branchName = (id: string | null) => lookups.branches.find((b) => b.id === id)?.name ?? "—";
   const base = `/p/${slug}`;
+  const sortProps = { sort: { key: sort.key, dir: sort.dir }, pathname: `${base}/call-logs`, searchParams: sp };
 
   const filters = [
     { key: "status", label: "Status", allLabel: "All statuses", options: STATUSES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) })) },
@@ -107,6 +116,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
         actions={logCall}
         search={<FilterBar filters={filters} />}
       />
+      <ActiveFilters filters={filters} className="-mt-1 mb-4 flex-wrap" />
 
       {error ? (
         <EmptyState
@@ -121,7 +131,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
             </Button>
           }
         >
-          {error.message}
+          {dbError(error)}
         </EmptyState>
       ) : calls.length === 0 && filtered ? (
         <EmptyState
@@ -144,13 +154,13 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="pl-4">Contact</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Handled by</TableHead>
+                <SortableHead label="Contact" sortKey="contact" className="pl-4" {...sortProps} />
+                <SortableHead label="Type" sortKey="type" {...sortProps} />
+                <SortableHead label="Status" sortKey="status" {...sortProps} />
+                <SortableHead label="Handled by" sortKey="handled" {...sortProps} />
                 <TableHead>Branch</TableHead>
-                <TableHead className="text-right">Duration</TableHead>
-                <TableHead>Date</TableHead>
+                <SortableHead label="Duration" sortKey="duration" firstDir="desc" align="right" className="text-right" {...sortProps} />
+                <SortableHead label="Date" sortKey="date" firstDir="desc" {...sortProps} />
                 <TableHead className="pr-4">
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -224,9 +234,9 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
               })}
             </TableBody>
           </Table>
+          <TablePagination pathname={`${base}/call-logs`} searchParams={sp} page={page} size={size} total={total} noun="calls" />
         </div>
       )}
-      <Pager pathname={`${base}/call-logs`} searchParams={sp} page={page} total={total} />
     </>
   );
 }

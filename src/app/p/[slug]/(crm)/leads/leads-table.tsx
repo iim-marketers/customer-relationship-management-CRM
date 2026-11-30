@@ -1,15 +1,18 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, RepeatIcon, SearchXIcon } from "lucide-react";
+import { RepeatIcon, SearchXIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { StageBadge } from "@/components/crm/badges";
 import { EmptyState } from "@/components/crm/panel";
-import { Button } from "@/components/ui/button";
+import { SortableHead } from "@/components/crm/sortable-head";
+import { TablePagination } from "@/components/crm/table-pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmt } from "@/lib/dates";
 import type { ClientLookups } from "@/lib/project";
+import type { SortState } from "@/lib/sorting";
 import type { Lead } from "@/lib/types";
+import { LeadActionsMenu } from "./lead-actions-menu";
 import { activityState, FollowUpChip, MemberAvatar, TintChip } from "./lead-ui";
 
 export function LeadsTable({
@@ -20,8 +23,10 @@ export function LeadsTable({
   page,
   pageSize,
   total,
-  prevHref,
-  nextHref,
+  pathname,
+  searchParams,
+  sort,
+  canDelete,
   nowIso,
   todayEndIso,
 }: {
@@ -32,8 +37,10 @@ export function LeadsTable({
   page: number;
   pageSize: number;
   total: number;
-  prevHref: string;
-  nextHref: string;
+  pathname: string;
+  searchParams: Record<string, string | undefined>;
+  sort: SortState;
+  canDelete: boolean;
   nowIso: string;
   todayEndIso: string;
 }) {
@@ -46,22 +53,23 @@ export function LeadsTable({
       </EmptyState>
     );
 
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  const first = (page - 1) * pageSize + 1;
-  const last = Math.min(total, page * pageSize);
+  const sortProps = { sort, pathname, searchParams };
 
   return (
     <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50 text-xs hover:bg-muted/50 [&>th]:h-9 [&>th]:font-medium [&>th]:text-muted-foreground">
-            <TableHead className="pl-4">Lead</TableHead>
-            <TableHead>Status</TableHead>
+            <SortableHead label="Lead" sortKey="name" className="pl-4" {...sortProps} />
+            <SortableHead label="Status" sortKey="stage" {...sortProps} />
             <TableHead>Source</TableHead>
             <TableHead className="hidden xl:table-cell">Branch</TableHead>
             <TableHead>Assigned</TableHead>
-            <TableHead>Follow-up</TableHead>
-            <TableHead className="pr-4 text-right">Created</TableHead>
+            <SortableHead label="Follow-up" sortKey="follow_up" {...sortProps} />
+            <SortableHead label="Created" sortKey="created" firstDir="desc" align="right" className="text-right" {...sortProps} />
+            <TableHead className="w-12 pr-3">
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -76,7 +84,7 @@ export function LeadsTable({
                 key={l.id}
                 className="cursor-pointer"
                 onClick={(e) => {
-                  if ((e.target as HTMLElement).closest("a,button")) return;
+                  if (!e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest("a,button,[role=menuitem]")) return;
                   router.push(href);
                 }}
               >
@@ -102,58 +110,32 @@ export function LeadsTable({
                 <TableCell className="max-w-36">{source ? <TintChip id={source.id}>{source.name}</TintChip> : <Dash />}</TableCell>
                 <TableCell className="hidden max-w-40 truncate text-muted-foreground xl:table-cell">{branch ?? <Dash />}</TableCell>
                 <TableCell>
-                  <span className="flex items-center gap-2">
-                    <MemberAvatar member={member} className="ring-0" />
-                    <span className={member ? "truncate" : "text-muted-foreground"}>{member?.name ?? "Unassigned"}</span>
-                  </span>
+                  {member ? (
+                    <span className="flex items-center gap-2">
+                      <MemberAvatar member={member} className="ring-0" />
+                      <span className="truncate">{member.name}</span>
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">Unassigned</span>
+                  )}
                 </TableCell>
                 <TableCell>
                   <FollowUpChip lead={l} state={activityState(l, nowIso, todayEndIso)} tz={tz} />
                 </TableCell>
-                <TableCell className="pr-4 text-right text-muted-foreground tabular-nums">{fmt.date(l.created_at, tz)}</TableCell>
+                <TableCell className="text-right text-muted-foreground tabular-nums">{fmt.date(l.created_at, tz)}</TableCell>
+                <TableCell className="pr-3 text-right">
+                  <LeadActionsMenu slug={slug} tz={tz} lookups={lookups} lead={l} canDelete={canDelete} />
+                </TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
-      <div className="flex items-center justify-between gap-3 border-t px-4 py-2.5 text-sm text-muted-foreground">
-        <span className="tabular-nums">
-          {first.toLocaleString("en-IN")}–{last.toLocaleString("en-IN")} of {total.toLocaleString("en-IN")}
-        </span>
-        {pages > 1 && (
-          <div className="flex items-center gap-2">
-            <PageLink href={page > 1 ? prevHref : null} label="Previous page">
-              <ChevronLeftIcon />
-            </PageLink>
-            <span className="tabular-nums">
-              {page} / {pages}
-            </span>
-            <PageLink href={page < pages ? nextHref : null} label="Next page">
-              <ChevronRightIcon />
-            </PageLink>
-          </div>
-        )}
-      </div>
+      <TablePagination pathname={pathname} searchParams={searchParams} page={page} size={pageSize} total={total} noun="leads" />
     </div>
   );
 }
 
 function Dash() {
   return <span className="text-muted-foreground">—</span>;
-}
-
-function PageLink({ href, label, children }: { href: string | null; label: string; children: React.ReactNode }) {
-  if (!href)
-    return (
-      <Button variant="outline" size="icon-sm" aria-label={label} disabled>
-        {children}
-      </Button>
-    );
-  return (
-    <Button variant="outline" size="icon-sm" aria-label={label} asChild>
-      <Link href={href} scroll={false}>
-        {children}
-      </Link>
-    </Button>
-  );
 }

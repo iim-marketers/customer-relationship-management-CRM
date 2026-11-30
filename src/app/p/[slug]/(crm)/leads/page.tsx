@@ -1,10 +1,11 @@
 import { io } from "next/cache";
-import { AlarmClockIcon, CalendarCheckIcon, CircleDashedIcon, KanbanSquareIcon, ListIcon, PlusIcon, UserRoundXIcon } from "lucide-react";
+import { AlarmClockIcon, CalendarCheckIcon, CircleDashedIcon, FileUpIcon, KanbanSquareIcon, ListIcon, PlusIcon, UserRoundXIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LeadFormDialog } from "@/components/crm/dialogs/lead-form-dialog";
-import { FilterBar } from "@/components/crm/filter-bar";
+import { LeadImportDialog } from "@/components/crm/dialogs/lead-import-dialog";
+import { ActiveFilters, FilterBar, type FilterDef } from "@/components/crm/filter-bar";
 import { PageHeader } from "@/components/crm/page-header";
 import { RefreshButton } from "@/components/crm/refresh-button";
 import { Button } from "@/components/ui/button";
@@ -12,17 +13,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RANGE_OPTIONS, dayBounds, resolveRange, ymdInTz } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext, type ProjectContext } from "@/lib/project";
 import type { Lead } from "@/lib/types";
+import { pageWindow } from "@/lib/pagination";
+import { parseSort } from "@/lib/sorting";
 import { cn } from "@/lib/utils";
 import { LeadsKanban } from "./leads-kanban";
 import { LeadsTable } from "./leads-table";
 
 export const metadata: Metadata = { title: "Leads" };
 
-type SP = { view?: string; stage?: string; due?: string; branch?: string; assigned?: string; source?: string; service?: string; range?: string; page?: string };
+type SP = { view?: string; stage?: string; due?: string; branch?: string; assigned?: string; source?: string; service?: string; range?: string; page?: string; size?: string; sort?: string; dir?: string };
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SP> };
 
-const PAGE_SIZE = 50;
 const KANBAN_LIMIT = 40;
+const LEAD_SORTS = ["name", "stage", "follow_up", "created"] as const;
 const LEAD_LIST_COLS =
   "id, project_id, name, phone, email, stage_id, source_id, service_id, branch_id, assigned_to, contact_id, notes, follow_up_at, enquiry_count, last_enquiry_at, created_at, updated_at";
 
@@ -48,11 +51,11 @@ export default function LeadsPage(props: Props) {
 
 type Clock = { range: { from: Date | null; to: Date | null }; nowIso: string; todayEndIso: string };
 
-function leadQuery(ctx: ProjectContext, sp: SP, clock: Clock, head = false) {
+function leadQuery(ctx: ProjectContext, sp: SP, clock: Clock, head = false, cols = LEAD_LIST_COLS) {
   const { range, nowIso, todayEndIso } = clock;
   let q = ctx.supabase
     .from("leads")
-    .select(LEAD_LIST_COLS, { count: "exact", head })
+    .select(cols, { count: "exact", head })
     .eq("project_id", ctx.project.id);
   if (sp.due === "overdue") q = q.is("contact_id", null).lt("follow_up_at", nowIso);
   else if (sp.due === "today") q = q.is("contact_id", null).gte("follow_up_at", nowIso).lt("follow_up_at", todayEndIso);
@@ -80,25 +83,21 @@ async function Leads({ params, searchParams }: Props) {
   const today = dayBounds(ymdInTz(now, ctx.tz), ctx.tz);
   const clock: Clock = { range, nowIso: now.toISOString(), todayEndIso: today.to.toISOString() };
 
-  const filters = (
-    <FilterBar
-      keep={["view"]}
-      filters={[
-        { key: "stage", label: "Status", allLabel: "All statuses", options: lookups.stages.map((s) => ({ value: s.id, label: s.name })) },
-        { key: "due", label: "Follow-up", allLabel: "Any follow-up", options: DUE_OPTIONS.map(({ value, label }) => ({ value, label })) },
-        { key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) },
-        {
-          key: "assigned",
-          label: "Assigned to",
-          allLabel: "Everyone",
-          options: [{ value: "none", label: "Unassigned" }, ...cl.members.map((m) => ({ value: m.id, label: m.name }))],
-        },
-        { key: "source", label: "Source", allLabel: "All sources", options: lookups.sources.map((s) => ({ value: s.id, label: s.name })) },
-        { key: "service", label: "Service", allLabel: "All services", options: lookups.services.map((s) => ({ value: s.id, label: s.name })) },
-        { key: "range", label: "Date range", allLabel: "All time", options: RANGE_OPTIONS.filter((o) => o.value !== "all") },
-      ]}
-    />
-  );
+  const filterDefs: FilterDef[] = [
+    { key: "stage", label: "Status", allLabel: "All statuses", options: lookups.stages.map((s) => ({ value: s.id, label: s.name })) },
+    { key: "due", label: "Follow-up", allLabel: "Any follow-up", options: DUE_OPTIONS.map(({ value, label }) => ({ value, label })) },
+    { key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) },
+    {
+      key: "assigned",
+      label: "Assigned to",
+      allLabel: "Everyone",
+      options: [{ value: "none", label: "Unassigned" }, ...cl.members.map((m) => ({ value: m.id, label: m.name }))],
+    },
+    { key: "source", label: "Source", allLabel: "All sources", options: lookups.sources.map((s) => ({ value: s.id, label: s.name })) },
+    { key: "service", label: "Service", allLabel: "All services", options: lookups.services.map((s) => ({ value: s.id, label: s.name })) },
+    { key: "range", label: "Date range", allLabel: "All time", options: RANGE_OPTIONS.filter((o) => o.value !== "all") },
+  ];
+  const filters = <FilterBar keep={["view"]} filters={filterDefs} />;
 
   const qs = (patch: Partial<SP>) => {
     const next = new URLSearchParams(Object.entries({ ...sp, ...patch }).filter(([, v]) => v) as [string, string][]);
@@ -122,7 +121,7 @@ async function Leads({ params, searchParams }: Props) {
         const { data, count } = await leadQuery(ctx, sp, clock)
           .eq("stage_id", stage.id)
           .order("created_at", { ascending: false }).limit(KANBAN_LIMIT);
-        return { stage, leads: (data ?? []) as Lead[], count: count ?? 0 };
+        return { stage, leads: (data ?? []) as unknown as Lead[], count: count ?? 0 };
       }),
     );
     total = columns.reduce((n, c) => n + c.count, 0);
@@ -139,22 +138,31 @@ async function Leads({ params, searchParams }: Props) {
       />
     );
   } else {
-    const page = Math.max(1, Number(sp.page) || 1);
-    let q = leadQuery(ctx, sp, clock);
+    const { page, size, from, to } = pageWindow(sp);
+    const sort = parseSort(sp, LEAD_SORTS, { key: "created", dir: "desc" });
+    let q = leadQuery(ctx, sp, clock, false, sort.key === "stage" ? `${LEAD_LIST_COLS}, stage:lead_stages(position)` : LEAD_LIST_COLS);
     if (sp.stage) q = q.eq("stage_id", sp.stage);
-    const { data, count } = await q.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+    if (sort.key === "name") q = q.order("name", { ascending: sort.ascending });
+    else if (sort.key === "stage") q = q.order("stage(position)", { ascending: sort.ascending });
+    else if (sort.key === "follow_up") q = q.order("follow_up_at", { ascending: sort.ascending, nullsFirst: false });
+    const { data, count } = await q
+      .order("created_at", { ascending: sort.key === "created" ? sort.ascending : false })
+      .order("id")
+      .range(from, to);
     total = count ?? 0;
     body = (
       <LeadsTable
         slug={slug}
         tz={ctx.tz}
         lookups={cl}
-        leads={(data ?? []) as Lead[]}
+        leads={(data ?? []) as unknown as Lead[]}
         page={page}
-        pageSize={PAGE_SIZE}
+        pageSize={size}
         total={total}
-        prevHref={qs({ page: String(page - 1) })}
-        nextHref={qs({ page: String(page + 1) })}
+        pathname={`/p/${slug}/leads`}
+        searchParams={sp}
+        sort={{ key: sort.key, dir: sort.dir }}
+        canDelete={ctx.canDelete}
         nowIso={clock.nowIso}
         todayEndIso={clock.todayEndIso}
       />
@@ -185,6 +193,18 @@ async function Leads({ params, searchParams }: Props) {
         search={filters}
         actions={
           <>
+            {ctx.canDelete && (
+              <LeadImportDialog
+                slug={ctx.project.slug}
+                lookups={cl}
+                defaultStageId={sp.stage}
+                trigger={
+                  <Button variant="outline">
+                    <FileUpIcon /> Import
+                  </Button>
+                }
+              />
+            )}
             <LeadFormDialog
               slug={ctx.project.slug}
               tz={ctx.tz}
@@ -226,6 +246,7 @@ async function Leads({ params, searchParams }: Props) {
             </span>
           </Link>
         ))}
+        <ActiveFilters filters={filterDefs} keep={["view"]} hide={["due", "assigned:none"]} className="ml-auto pl-2" />
       </nav>
       {body}
     </>

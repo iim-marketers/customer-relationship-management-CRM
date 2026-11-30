@@ -2,7 +2,10 @@
 
 import { refresh } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
+import { z } from "zod";
 import { zonedToUtc } from "@/lib/dates";
+import { caughtError, dbError } from "@/lib/errors";
+import { IMPORT_BATCH_SIZE, type ImportLeadRow, type ImportLeadsResult, phoneKey } from "@/lib/lead-import";
 import { authorizeProject, getLookups } from "@/lib/project";
 import { RECORDINGS_BUCKET } from "@/lib/recordings";
 import type { ActionResult, AppointmentStatus, CallDirection, CallStatus } from "@/lib/types";
@@ -17,7 +20,7 @@ async function run<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<
     return result;
   } catch (e) {
     unstable_rethrow(e);
-    return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
+    return { ok: false, error: caughtError(e) };
   }
 }
 
@@ -67,13 +70,97 @@ export async function createLead(slug: string, formData: FormData) {
       p_stage_id: idOrNull(formData.get("stage_id")),
       p_follow_up_at: wallToIso(formData.get("follow_up_at"), ctx.tz),
     });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     const result = data as { id: string; repeat: boolean };
     return {
       ok: true,
       data: result,
       message: result.repeat ? "Phone already exists — logged as a repeat enquiry" : "Lead added",
     };
+  });
+}
+
+const importText = (max: number) => z.string().trim().max(max).nullable().transform((s) => s || null);
+const importId = z.guid().nullable();
+const importRowsSchema = z
+  .array(
+    z.object({
+      row: z.number().int().positive(),
+      name: importText(200),
+      phone: importText(40),
+      email: importText(320),
+      source: importText(120),
+      service: importText(120),
+      branch_id: importId,
+      stage_id: importId,
+      assigned_to: importId,
+      follow_up_at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).nullable(),
+      notes: importText(5000),
+    }),
+  )
+  .min(1)
+  .max(IMPORT_BATCH_SIZE);
+
+export async function importLeads(slug: string, rows: ImportLeadRow[], fileName: string) {
+  return run<ImportLeadsResult>(async () => {
+    const ctx = await authorizeProject(slug, { manager: true });
+    const parsed = importRowsSchema.safeParse(rows);
+    if (!parsed.success) return { ok: false, error: "Some rows have invalid data. Re-check the file and try again." };
+
+    const groups = new Map<string, typeof parsed.data>();
+    for (const r of parsed.data) {
+      const key = phoneKey(r.phone);
+      const k = key.length >= 7 ? key : `row:${r.row}`;
+      groups.set(k, [...(groups.get(k) ?? []), r]);
+    }
+
+    const result: ImportLeadsResult = { created: 0, repeats: 0, failed: [] };
+    const createdIds: string[] = [];
+    const queue = [...groups.values()];
+    const worker = async () => {
+      for (let group = queue.shift(); group; group = queue.shift()) {
+        for (const r of group) {
+          const { data, error } = await ctx.supabase.rpc("capture_lead", {
+            p_project: ctx.project.id,
+            p_name: r.name,
+            p_phone: r.phone,
+            p_email: r.email,
+            p_source: r.source,
+            p_service: r.service,
+            p_branch_id: r.branch_id,
+            p_assigned_to: r.assigned_to,
+            p_notes: r.notes,
+            p_stage_id: r.stage_id,
+            p_follow_up_at: r.follow_up_at ? zonedToUtc(r.follow_up_at, ctx.tz).toISOString() : null,
+          });
+          if (error) {
+            result.failed.push({ row: r.row, error: dbError(error) });
+            continue;
+          }
+          const lead = data as { id: string; repeat: boolean };
+          if (lead.repeat) result.repeats++;
+          else {
+            result.created++;
+            createdIds.push(lead.id);
+          }
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+
+    if (createdIds.length) {
+      await ctx.supabase.from("lead_activities").insert(
+        createdIds.map((id) => ({
+          project_id: ctx.project.id,
+          lead_id: id,
+          type: "system",
+          body: `Imported from ${fileName.slice(0, 200)}`,
+          created_by: ctx.user.id,
+        })),
+      );
+    }
+    result.failed.sort((a, b) => a.row - b.row);
+    return { ok: true, data: result };
   });
 }
 
@@ -98,7 +185,7 @@ export async function updateLead(slug: string, leadId: string, formData: FormDat
       })
       .eq("id", leadId)
       .eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Lead updated" };
   });
 }
@@ -112,9 +199,9 @@ export async function moveLeadStage(slug: string, leadId: string, stageId: strin
 
     if (stage.kind === "won") {
       const { error } = await ctx.supabase.rpc("convert_lead", { p_lead: leadId });
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: dbError(error) };
       const { error: e2 } = await ctx.supabase.from("leads").update({ stage_id: stageId }).eq("id", leadId);
-      if (e2) return { ok: false, error: e2.message };
+      if (e2) return { ok: false, error: dbError(e2) };
       return { ok: true, message: `Converted to ${ctx.project.contact_label.toLowerCase()}` };
     }
 
@@ -123,7 +210,7 @@ export async function moveLeadStage(slug: string, leadId: string, stageId: strin
       .update({ stage_id: stageId, ...(stage.kind === "lost" ? { follow_up_at: null } : {}) })
       .eq("id", leadId)
       .eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: `Moved to ${stage.name}` };
   });
 }
@@ -133,7 +220,7 @@ export async function setFollowUp(slug: string, leadId: string, wall: string | n
     const ctx = await authorizeProject(slug);
     const followUp = wall ? zonedToUtc(wall, ctx.tz).toISOString() : null;
     const { error } = await ctx.supabase.from("leads").update({ follow_up_at: followUp }).eq("id", leadId);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: followUp ? "Follow-up scheduled" : "Follow-up cleared" };
   });
 }
@@ -141,8 +228,22 @@ export async function setFollowUp(slug: string, leadId: string, wall: string | n
 export async function deleteLead(slug: string, leadId: string) {
   return run(async () => {
     const ctx = await authorizeProject(slug, { manager: true });
+    const { data: lead, error: findError } = await ctx.supabase
+      .from("leads")
+      .select("contact_id")
+      .eq("id", leadId)
+      .eq("project_id", ctx.project.id)
+      .maybeSingle();
+    if (findError) return { ok: false, error: dbError(findError) };
+    if (!lead) return { ok: false, error: "This lead no longer exists. Refresh the page." };
+
+    const { error: apptError } = lead.contact_id
+      ? await ctx.supabase.from("appointments").update({ contact_id: lead.contact_id }).eq("project_id", ctx.project.id).eq("lead_id", leadId).is("contact_id", null)
+      : await ctx.supabase.from("appointments").delete().eq("project_id", ctx.project.id).eq("lead_id", leadId).is("contact_id", null);
+    if (apptError) return { ok: false, error: dbError(apptError) };
+
     const { error } = await ctx.supabase.from("leads").delete().eq("id", leadId).eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Lead deleted" };
   });
 }
@@ -160,7 +261,7 @@ export async function convertLead(slug: string, leadId: string) {
   return run<{ contactId: string }>(async () => {
     const ctx = await authorizeProject(slug);
     const { data, error } = await ctx.supabase.rpc("convert_lead", { p_lead: leadId });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, data: { contactId: data as string }, message: `Converted to ${ctx.project.contact_label.toLowerCase()}` };
   });
 }
@@ -181,7 +282,7 @@ export async function createTask(slug: string, formData: FormData) {
       assigned_to: idOrNull(formData.get("assigned_to")) ?? ctx.user.id,
       created_by: ctx.user.id,
     });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Task added" };
   });
 }
@@ -194,7 +295,7 @@ export async function toggleTask(slug: string, taskId: string, done: boolean) {
       .update({ completed_at: done ? new Date().toISOString() : null })
       .eq("id", taskId)
       .eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: done ? "Task completed" : "Task reopened" };
   });
 }
@@ -203,7 +304,7 @@ export async function deleteTask(slug: string, taskId: string) {
   return run(async () => {
     const ctx = await authorizeProject(slug);
     const { error } = await ctx.supabase.from("tasks").delete().eq("id", taskId).eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Task deleted" };
   });
 }
@@ -229,7 +330,7 @@ export async function createAppointment(slug: string, formData: FormData) {
       notes: str(formData.get("notes")),
       created_by: ctx.user.id,
     });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
 
     if (leadId) {
       await logActivity(ctx, leadId, "appointment", `Appointment booked for ${formData.get("scheduled_at")?.toString().replace("T", " ")}`);
@@ -249,7 +350,7 @@ export async function updateAppointmentStatus(slug: string, appointmentId: strin
       .eq("project_id", ctx.project.id)
       .select("lead_id")
       .single();
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
 
     if (data.lead_id) {
       await logActivity(ctx, data.lead_id, "appointment", `Appointment marked ${status.replace("_", " ")}`);
@@ -267,7 +368,7 @@ export async function rescheduleAppointment(slug: string, appointmentId: string,
       .update({ scheduled_at: zonedToUtc(wall, ctx.tz).toISOString(), status: "rescheduled" })
       .eq("id", appointmentId)
       .eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Appointment rescheduled" };
   });
 }
@@ -276,7 +377,7 @@ export async function deleteAppointment(slug: string, appointmentId: string) {
   return run(async () => {
     const ctx = await authorizeProject(slug, { manager: true });
     const { error } = await ctx.supabase.from("appointments").delete().eq("id", appointmentId).eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Appointment deleted" };
   });
 }
@@ -320,7 +421,7 @@ export async function createCallLog(slug: string, formData: FormData) {
       remarks,
       called_at: wallToIso(formData.get("called_at"), ctx.tz) ?? new Date().toISOString(),
     });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     if (lead) {
       const label = `${status === "answered" ? "Call" : `Call (${status})`} logged`;
       await logActivity(ctx, lead.id, "call", remarks ? `${label}: ${remarks}` : label);
@@ -338,7 +439,7 @@ export async function createLeadFromCall(slug: string, callId: string) {
       .eq("id", callId)
       .eq("project_id", ctx.project.id)
       .single();
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
 
     const { data, error: e2 } = await ctx.supabase.rpc("capture_lead", {
       p_project: ctx.project.id,
@@ -347,7 +448,7 @@ export async function createLeadFromCall(slug: string, callId: string) {
       p_source: "Inbound Call",
       p_branch_id: call.branch_id,
     });
-    if (e2) return { ok: false, error: e2.message };
+    if (e2) return { ok: false, error: dbError(e2) };
     const lead = data as { id: string; repeat: boolean };
     await ctx.supabase.from("call_logs").update({ lead_id: lead.id }).eq("id", callId);
     return { ok: true, data: { id: lead.id }, message: lead.repeat ? "Linked to existing lead" : "Lead created" };
@@ -364,7 +465,7 @@ export async function deleteCallLog(slug: string, callId: string) {
       .eq("project_id", ctx.project.id)
       .select("recording_path")
       .maybeSingle();
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     if (call?.recording_path) await ctx.supabase.storage.from(RECORDINGS_BUCKET).remove([call.recording_path]);
     return { ok: true, message: "Call log deleted" };
   });
@@ -393,7 +494,7 @@ export async function createContact(slug: string, formData: FormData) {
       .insert({ project_id: ctx.project.id, ...fields })
       .select("id")
       .single();
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, data: { id: data.id }, message: "Saved" };
   });
 }
@@ -404,7 +505,7 @@ export async function updateContact(slug: string, contactId: string, formData: F
     const fields = contactFields(formData);
     if (!fields.name) return { ok: false, error: "Name is required" };
     const { error } = await ctx.supabase.from("contacts").update(fields).eq("id", contactId).eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Saved" };
   });
 }
@@ -412,8 +513,15 @@ export async function updateContact(slug: string, contactId: string, formData: F
 export async function deleteContact(slug: string, contactId: string) {
   return run(async () => {
     const ctx = await authorizeProject(slug, { manager: true });
+    const { error: apptError } = await ctx.supabase
+      .from("appointments")
+      .delete()
+      .eq("project_id", ctx.project.id)
+      .eq("contact_id", contactId)
+      .is("lead_id", null);
+    if (apptError) return { ok: false, error: dbError(apptError) };
     const { error } = await ctx.supabase.from("contacts").delete().eq("id", contactId).eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Deleted" };
   });
 }

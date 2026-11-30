@@ -111,7 +111,7 @@ export function DeleteLeadButton({ slug, leadId, name }: { slug: string; leadId:
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
-          <AlertDialogDescription>This removes the lead, its tasks and activity history. It can&apos;t be undone.</AlertDialogDescription>
+          <AlertDialogDescription>This removes the lead, its tasks and activity history. Its appointments move to the converted contact if there is one, otherwise they&apos;re deleted too. It can&apos;t be undone.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>

@@ -1,6 +1,7 @@
 "use client";
 
 import { FileAudioIcon, Loader2Icon, UploadIcon, XIcon } from "lucide-react";
+import { storageError } from "@/lib/errors";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { createCallLog } from "@/app/p/[slug]/(crm)/actions";
@@ -228,7 +229,7 @@ function RecordingField({
       .storage.from(RECORDINGS_BUCKET)
       .upload(path, file, { contentType: file.type });
     onUploading(false);
-    if (error) return toast.error(`Upload failed: ${error.message}`);
+    if (error) return toast.error(storageError(error));
     onChange({ path, name: file.name, size: file.size });
   };
 

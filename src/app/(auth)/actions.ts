@@ -1,5 +1,6 @@
 "use server";
 
+import { authError } from "@/lib/errors";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -81,7 +82,7 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
     if (/database error/i.test(error.message)) {
       return { error: "Couldn't create your account. That username may have just been taken; try another." };
     }
-    return { error: error.message };
+    return { error: authError(error) };
   }
 
   const supabase = await createClient();
@@ -123,7 +124,7 @@ export async function signIn(_: AuthState, formData: FormData): Promise<AuthStat
       error:
         error.message === "Invalid login credentials"
           ? `Incorrect ${identifier.includes("@") ? "email" : "username"} or password`
-          : error.message,
+          : authError(error),
     };
   }
 

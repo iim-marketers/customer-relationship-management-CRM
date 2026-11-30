@@ -620,11 +620,11 @@ function DashboardMockup() {
               icon={ListChecksIcon}
               action="Open To-Do"
             >
-              <ul className="divide-y divide-[#dee2e6] px-1">
+              <ul className="divide-y divide-[#dee2e6]">
                 {MOCK_FOLLOW_UPS.map((f) => (
                   <li
                     key={f.name}
-                    className="flex items-center gap-2 px-2.5 py-2"
+                    className="flex items-center gap-2 px-3.5 py-2"
                   >
                     <span
                       className="size-1.5 shrink-0 rounded-full"
@@ -657,11 +657,11 @@ function DashboardMockup() {
               icon={CalendarCheckIcon}
               action="Calendar"
             >
-              <ul className="divide-y divide-[#dee2e6] px-1">
+              <ul className="divide-y divide-[#dee2e6]">
                 {MOCK_APPOINTMENTS.map((a) => (
                   <li
                     key={a.name}
-                    className="flex items-center gap-2.5 px-2.5 py-2"
+                    className="flex items-center gap-2.5 px-3.5 py-2"
                   >
                     <span className="w-11 shrink-0 rounded-md bg-[#f3f4f6] py-0.5 text-center leading-tight">
                       <span className="block text-[8.5px] text-[#6b7280] uppercase">
@@ -691,11 +691,11 @@ function DashboardMockup() {
               action="View all"
               className="hidden sm:block"
             >
-              <ul className="divide-y divide-[#dee2e6] px-1">
+              <ul className="divide-y divide-[#dee2e6]">
                 {MOCK_NEWEST.map((l) => (
                   <li
                     key={l.name}
-                    className="flex items-center gap-2 px-2.5 py-2"
+                    className="flex items-center gap-2 px-3.5 py-2"
                   >
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block truncate text-[11.5px] font-medium">
@@ -719,11 +719,11 @@ function DashboardMockup() {
               icon={RefreshCwIcon}
               className="hidden sm:block"
             >
-              <ul className="divide-y divide-[#dee2e6] px-1">
+              <ul className="divide-y divide-[#dee2e6]">
                 {MOCK_REPEATS.map((r) => (
                   <li
                     key={r.name}
-                    className="flex items-center gap-2 px-2.5 py-2"
+                    className="flex items-center gap-2 px-3.5 py-2"
                   >
                     <span
                       className="size-1.5 shrink-0 rounded-full"
