@@ -169,24 +169,3 @@
   }
 }
 
-@layer components {
-  .o-statusbar {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .o-statusbar > * {
-    --arrow: 0.6rem;
-    clip-path: polygon(0 0, calc(100% - var(--arrow)) 0, 100% 50%, calc(100% - var(--arrow)) 100%, 0 100%, var(--arrow) 50%);
-    margin-left: calc(var(--arrow) * -1 + 2px);
-    padding-left: calc(var(--arrow) + 0.75rem);
-    padding-right: calc(var(--arrow) + 0.5rem);
-  }
-  .o-statusbar > *:first-child {
-    clip-path: polygon(0 0, calc(100% - var(--arrow)) 0, 100% 50%, calc(100% - var(--arrow)) 100%, 0 100%);
-    margin-left: 0;
-    padding-left: 0.875rem;
-    border-top-left-radius: var(--radius-sm);
-    border-bottom-left-radius: var(--radius-sm);
-  }
-}
