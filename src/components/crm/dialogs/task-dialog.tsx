@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createTask } from "@/app/p/[slug]/(crm)/actions";
+import { DateTimePicker } from "@/components/crm/date-time-picker";
 import { Field, SelectField, TextAreaField, TextField } from "@/components/crm/fields";
 import { RecordPicker, type PickedRecord } from "@/components/crm/record-picker";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
@@ -41,7 +42,9 @@ export function TaskDialog({
         </DialogHeader>
         <form onSubmit={onSubmitForm((fd) => run(() => createTask(slug, fd), () => setOpen(false)))} className="grid gap-4">
           <TextField label="Task" name="title" required placeholder="e.g. Call back about pricing" />
-          <TextField label="Due" name="due_at" type="datetime-local" required defaultValue={defaultDue} />
+          <Field label="Due">
+            <DateTimePicker name="due_at" required defaultValue={defaultDue} />
+          </Field>
           <Field label="Related lead (optional)">
             <input type="hidden" name="lead_id" value={picked?.kind === "lead" ? picked.id : ""} />
             <RecordPicker projectId={projectId} contactLabel={contactLabel} value={picked} onChange={setPicked} kinds={["lead"]} />

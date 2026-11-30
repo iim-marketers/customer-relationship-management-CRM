@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { addLeadNote, convertLead, deleteLead, moveLeadStage, setFollowUp } from "@/app/p/[slug]/(crm)/actions";
+import { DateTimePicker } from "@/components/crm/date-time-picker";
 import { useAction } from "@/components/crm/use-action";
 import {
   AlertDialog,
@@ -18,7 +19,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Stage } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -59,7 +59,7 @@ export function FollowUpEditor({ slug, leadId, value, presets }: { slug: string;
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
-        <Input type="datetime-local" value={wall} onChange={(e) => setWall(e.target.value)} className="flex-1" />
+        <DateTimePicker value={wall} onChange={setWall} presets={false} placeholder="No follow-up" className="min-w-0 flex-1" />
         <Button disabled={pending || !wall || wall === value} onClick={() => run(() => setFollowUp(slug, leadId, wall))}>
           Save
         </Button>

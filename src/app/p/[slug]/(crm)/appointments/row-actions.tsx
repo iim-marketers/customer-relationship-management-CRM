@@ -3,11 +3,11 @@
 import { CalendarClockIcon, MoreHorizontalIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { deleteAppointment, rescheduleAppointment } from "@/app/p/[slug]/(crm)/actions";
+import { DateTimePicker } from "@/components/crm/date-time-picker";
 import { useAction } from "@/components/crm/use-action";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { toZonedInput } from "@/lib/dates";
 
 export function AppointmentRowActions({
@@ -51,7 +51,7 @@ export function AppointmentRowActions({
           <DialogHeader>
             <DialogTitle>Reschedule</DialogTitle>
           </DialogHeader>
-          <Input type="datetime-local" value={wall} onChange={(e) => setWall(e.target.value)} />
+          <DateTimePicker value={wall} onChange={setWall} tz={tz} required />
           <Button disabled={pending || !wall} onClick={() => run(() => rescheduleAppointment(slug, id, wall), () => setOpen(false))}>
             Save new time
           </Button>
