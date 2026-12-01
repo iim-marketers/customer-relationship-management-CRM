@@ -259,21 +259,21 @@ const MOCK_FOLLOW_UPS = [
   {
     name: "Neha Kapoor",
     detail: "Google Ads / Follow-up Visit",
-    when: "26 Nov, 10:00 · overdue",
+    when: "26 Nov, 10:00 AM · overdue",
     overdue: true,
     stage: 1,
   },
   {
     name: "Karan Singh",
     detail: "Inbound Call / Premium Package",
-    when: "26 Nov, 16:30",
+    when: "26 Nov, 4:30 PM",
     overdue: false,
     stage: 2,
   },
   {
     name: "Vikram Rao",
     detail: "WhatsApp / General Consultation",
-    when: "27 Nov, 11:15",
+    when: "27 Nov, 11:15 AM",
     overdue: false,
     stage: 0,
   },
@@ -282,7 +282,7 @@ const MOCK_FOLLOW_UPS = [
 const MOCK_APPOINTMENTS = [
   {
     day: "26 Nov",
-    time: "14:30",
+    time: "2:30 PM",
     name: "Meera Joshi",
     where: "Lakeside",
     status: "Confirmed",
@@ -290,7 +290,7 @@ const MOCK_APPOINTMENTS = [
   },
   {
     day: "27 Nov",
-    time: "10:00",
+    time: "10:00 AM",
     name: "Arjun Das",
     where: "City Centre",
     status: "Scheduled",
@@ -298,7 +298,7 @@ const MOCK_APPOINTMENTS = [
   },
   {
     day: "27 Nov",
-    time: "17:45",
+    time: "5:45 PM",
     name: "Isha Patel",
     where: "Main Branch",
     status: "Rescheduled",
@@ -310,19 +310,19 @@ const MOCK_NEWEST = [
   {
     name: "Rohit Mehra",
     detail: "Website Form · 98201 44310",
-    when: "26 Nov, 09:12",
+    when: "26 Nov, 9:12 AM",
     stage: 0,
   },
   {
     name: "Sana Sheikh",
     detail: "Google Ads · 99870 21543",
-    when: "25 Nov, 18:40",
+    when: "25 Nov, 6:40 PM",
     stage: 1,
   },
   {
     name: "Ankit Verma",
     detail: "WhatsApp · 91672 80915",
-    when: "25 Nov, 12:05",
+    when: "25 Nov, 12:05 PM",
     stage: 3,
   },
 ];
@@ -331,17 +331,17 @@ const MOCK_REPEATS = [
   {
     name: "Priya Nair",
     detail: "3 enquiries · latest via Google Ads",
-    when: "26 Nov, 08:45",
+    when: "26 Nov, 8:45 AM",
   },
   {
     name: "Dev Malhotra",
     detail: "2 enquiries · latest via Inbound Call",
-    when: "25 Nov, 15:20",
+    when: "25 Nov, 3:20 PM",
   },
   {
     name: "Kavya Iyer",
     detail: "2 enquiries · latest via WhatsApp",
-    when: "24 Nov, 11:30",
+    when: "24 Nov, 11:30 AM",
   },
 ];
 

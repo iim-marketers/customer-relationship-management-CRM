@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { addDaysYmd, toZonedInput, weekStart } from "@/lib/dates";
+import { addDaysYmd, timeLabel, toZonedInput, weekStart } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 const SLOTS = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
@@ -25,11 +25,6 @@ function ymdToDate(ymd: string) {
 
 function dateToYmd(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function timeLabel(hm: string) {
-  const [h, m] = hm.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
 function wallLabel(wall: string) {

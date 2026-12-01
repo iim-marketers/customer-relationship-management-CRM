@@ -67,10 +67,17 @@ export function isYmd(v: unknown): v is string {
 export function formatInTz(
   iso: string | Date | null | undefined,
   timeZone: string,
-  opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+  opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true },
 ) {
   if (!iso) return "—";
-  return new Intl.DateTimeFormat("en-IN", { timeZone, ...opts }).format(new Date(iso));
+  return new Intl.DateTimeFormat("en-IN", { timeZone, ...opts })
+    .format(new Date(iso))
+    .replace(/\b(am|pm)\b/, (m) => m.toUpperCase());
+}
+
+export function timeLabel(hm: string) {
+  const [h, m] = hm.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
 export const fmt = {
@@ -78,7 +85,7 @@ export const fmt = {
   date: (iso: string | null | undefined, tz: string) =>
     formatInTz(iso, tz, { day: "numeric", month: "short", year: "numeric" }),
   time: (iso: string | null | undefined, tz: string) =>
-    formatInTz(iso, tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+    formatInTz(iso, tz, { hour: "numeric", minute: "2-digit", hour12: true }),
   longDay: (ymd: string) =>
     new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
       new Date(`${ymd}T00:00:00Z`),
