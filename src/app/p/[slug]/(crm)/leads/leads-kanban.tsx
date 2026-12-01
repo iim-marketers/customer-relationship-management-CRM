@@ -223,7 +223,7 @@ export function LeadsKanban({
               )}
               {count > limit && (
                 <Link
-                  href={`/p/${slug}/leads?view=list&stage=${stageSlug(stage.name)}`}
+                  href={`/p/${slug}/leads?stage=${stageSlug(stage.name)}`}
                   className="rounded-md py-2 text-center text-xs font-medium text-info hover:bg-background"
                 >
                   View all {count} in list
@@ -274,7 +274,6 @@ function LeadCard({
       }}
       onDragEnd={() => setDragging(false)}
       onClick={(e) => {
-        // Ignore clicks on controls and on portalled menus/dialogs (React bubbles those through the card).
         if (!e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest("a,button")) return;
         router.push(href);
       }}

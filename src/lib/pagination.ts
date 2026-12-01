@@ -1,9 +1,9 @@
 export const PAGE_SIZES = [10, 25, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 50;
 
-export function pageWindow(sp: { page?: string; size?: string }) {
+export function pageWindow(sp: { page?: string; size?: string }, defaultSize: number = DEFAULT_PAGE_SIZE) {
   const requested = Number.parseInt(sp.size ?? "", 10);
-  const size = (PAGE_SIZES as readonly number[]).includes(requested) ? requested : DEFAULT_PAGE_SIZE;
+  const size = (PAGE_SIZES as readonly number[]).includes(requested) ? requested : defaultSize;
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
   return { page, size, from: (page - 1) * size, to: page * size - 1 };
 }

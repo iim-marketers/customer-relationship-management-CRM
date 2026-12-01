@@ -352,7 +352,7 @@ async function Dashboard({ params, searchParams }: Props) {
             title="Newest Leads"
             icon={SparklesIcon}
             bodyClassName="p-0"
-            action={viewAll(`${base}/leads?view=list`, "View all")}
+            action={viewAll(`${base}/leads`, "View all")}
           >
             {(recent.data ?? []).length === 0 ? (
               <EmptyState icon={InboxIcon} className={emptyClass}>

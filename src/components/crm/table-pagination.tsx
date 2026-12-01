@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useTransition } from "react";
+import { useRef } from "react";
+import { isPlainClick, useNavTransition } from "@/components/crm/nav-transition";
 import {
   Pagination,
   PaginationContent,
@@ -46,14 +47,15 @@ type Common = {
   total: number;
   noun?: string;
   sizes?: readonly number[];
+  defaultSize?: number;
   className?: string;
 };
 type UrlMode = { pathname: string; searchParams: Record<string, string | undefined>; onPageChange?: never; onSizeChange?: never };
 type StateMode = { onPageChange: (page: number) => void; onSizeChange: (size: number) => void; pathname?: never; searchParams?: never };
 
-export function TablePagination({ page, size, total, noun = "results", sizes = PAGE_SIZES, className, ...mode }: Common & (UrlMode | StateMode)) {
+export function TablePagination({ page, size, total, noun = "results", sizes = PAGE_SIZES, defaultSize = DEFAULT_PAGE_SIZE, className, ...mode }: Common & (UrlMode | StateMode)) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useNavTransition();
   const rootRef = useRef<HTMLDivElement>(null);
   const pages = Math.max(1, Math.ceil(total / size));
   const current = Math.min(page, pages);
@@ -66,19 +68,26 @@ export function TablePagination({ page, size, total, noun = "results", sizes = P
     Object.entries(mode.searchParams).forEach(([k, v]) => v && k !== "page" && k !== "size" && next.set(k, v));
     const nextSize = patch.size ?? size;
     const nextPage = patch.page ?? current;
-    if (nextSize !== DEFAULT_PAGE_SIZE) next.set("size", String(nextSize));
+    if (nextSize !== defaultSize) next.set("size", String(nextSize));
     if (nextPage > 1) next.set("page", String(nextPage));
     return `${mode.pathname}${next.size ? `?${next}` : ""}`;
   };
 
-  const goTo = (p: number) => ({
-    href: href({ page: p }),
-    scroll: false,
-    onClick: () => {
-      mode.onPageChange?.(p);
-      scrollToTable(rootRef.current);
-    },
-  });
+  const goTo = (p: number) => {
+    const target = href({ page: p });
+    return {
+      href: target,
+      scroll: false,
+      onClick: (e: React.MouseEvent<HTMLElement>) => {
+        if (mode.onPageChange) mode.onPageChange(p);
+        else if (target && isPlainClick(e)) {
+          e.preventDefault();
+          start(() => router.push(target, { scroll: false }));
+        } else return;
+        scrollToTable(rootRef.current);
+      },
+    };
+  };
 
   const changeSize = (s: number) => {
     scrollToTable(rootRef.current);

@@ -2,7 +2,8 @@
 
 import { ChevronDownIcon, FilterIcon, Loader2Icon, SearchIcon, XIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useOptimistic, useRef } from "react";
+import { useNavTransition } from "@/components/crm/nav-transition";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MIN_SEARCH_LENGTH } from "@/lib/search";
@@ -19,20 +20,27 @@ function useFilters(filters: FilterDef[], keep: string[]) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [pending, start] = useTransition();
+  const [, start] = useNavTransition();
+  const [pending, setPending] = useOptimistic(false);
+
+  const navigate = (url: string) =>
+    start(() => {
+      setPending(true);
+      router.replace(url, { scroll: false });
+    });
 
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(params);
     if (value === "all") next.delete(key);
     else next.set(key, value);
     next.delete("page");
-    start(() => router.replace(`${pathname}?${next}`, { scroll: false }));
+    navigate(`${pathname}?${next}`);
   };
 
   const reset = () => {
     const next = new URLSearchParams();
     keep.forEach((k) => params.get(k) && next.set(k, params.get(k)!));
-    start(() => router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false }));
+    navigate(`${pathname}${next.size ? `?${next}` : ""}`);
   };
 
   const facets = filters.flatMap((f) => {
@@ -48,7 +56,8 @@ function useLiveSearch() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [searching, start] = useTransition();
+  const [, start] = useNavTransition();
+  const [searching, setSearching] = useOptimistic(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const current = params.get("q") ?? "";
@@ -69,7 +78,10 @@ function useLiveSearch() {
     if (nextQ) next.set("q", nextQ);
     else next.delete("q");
     next.delete("page");
-    start(() => router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false }));
+    start(() => {
+      setSearching(true);
+      router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
+    });
   };
 
   const schedule = (raw: string) => {
@@ -112,7 +124,6 @@ export function FilterBar({
         <div
           className={cn(
             "flex min-h-9 w-full items-stretch rounded-md border bg-card transition-colors focus-within:border-info",
-            pending && "opacity-70",
             className,
           )}
         >
@@ -126,7 +137,7 @@ export function FilterBar({
               else if (q) router.push(`${base}/search?q=${encodeURIComponent(q)}`);
             }}
           >
-            {live && search.searching ? (
+            {search.searching || pending ? (
               <Loader2Icon className="size-4 shrink-0 animate-spin text-muted-foreground" />
             ) : (
               <SearchIcon className="size-4 shrink-0 text-muted-foreground" />

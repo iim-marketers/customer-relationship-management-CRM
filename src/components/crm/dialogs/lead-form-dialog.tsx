@@ -4,10 +4,23 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createLead, updateLead } from "@/app/p/[slug]/(crm)/actions";
 import { DateTimePicker } from "@/components/crm/date-time-picker";
-import { Field, SelectField, TextAreaField, TextField, toOptions } from "@/components/crm/fields";
+import {
+  Field,
+  SelectField,
+  TextAreaField,
+  TextField,
+  toOptions,
+} from "@/components/crm/fields";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
 import { SubmitButton } from "@/components/submit-button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { toZonedInput } from "@/lib/dates";
 import type { ClientLookups } from "@/lib/project";
 import type { Lead } from "@/lib/types";
@@ -48,46 +61,104 @@ export function LeadFormDialog({
         <DialogHeader>
           <DialogTitle>{editing ? "Edit lead" : "Add lead"}</DialogTitle>
           <DialogDescription>
-            {editing ? "Update details, stage and follow-up." : "If the phone number already exists, it's logged as a repeat enquiry instead."}
+            {editing
+              ? "Update details, stage and follow-up."
+              : "If the phone number already exists, it's logged as a repeat enquiry instead."}
           </DialogDescription>
         </DialogHeader>
         <form
           onSubmit={onSubmitForm((fd) =>
             run(
-              () => (lead ? updateLead(slug, lead.id, fd) : createLead(slug, fd)),
+              () =>
+                lead ? updateLead(slug, lead.id, fd) : createLead(slug, fd),
               (r) => {
                 setOpen(false);
                 const created = r.data as { id: string } | undefined;
-                if (!editing && created?.id) router.push(`/p/${slug}/leads/${created.id}`);
+                if (!editing && created?.id)
+                  router.push(`/p/${slug}/leads/${created.id}`);
               },
             ),
           )}
           className="grid gap-4 sm:grid-cols-2"
         >
-          <TextField label="Name" name="name" required defaultValue={lead?.name} placeholder="Full name" />
-          <TextField label="Phone" name="phone" type="tel" defaultValue={lead?.phone ?? ""} placeholder="+91…" />
-          <TextField label="Email" name="email" type="email" defaultValue={lead?.email ?? ""} />
+          <TextField
+            label="Name"
+            name="name"
+            required
+            defaultValue={lead?.name}
+            placeholder="Full name"
+          />
+          <TextField
+            label="Phone"
+            name="phone"
+            type="tel"
+            defaultValue={lead?.phone ?? ""}
+            placeholder="e.g., 9876543210"
+          />
+          <TextField
+            label="Email"
+            name="email"
+            type="email"
+            defaultValue={lead?.email ?? ""}
+          />
           <SelectField
             label="Stage"
             name="stage_id"
-            options={lookups.stages.map((s) => ({ value: s.id, label: s.name }))}
-            defaultValue={lead?.stage_id ?? defaultStageId ?? lookups.stages[0]?.id}
+            options={lookups.stages.map((s) => ({
+              value: s.id,
+              label: s.name,
+            }))}
+            defaultValue={
+              lead?.stage_id ?? defaultStageId ?? lookups.stages[0]?.id
+            }
           />
-          <SelectField label="Source" name="source_id" noneLabel="Not set" options={toOptions(lookups.sources, lead?.source_id)} defaultValue={lead?.source_id} />
-          <SelectField label="Service" name="service_id" noneLabel="Not set" options={toOptions(lookups.services, lead?.service_id)} defaultValue={lead?.service_id} />
-          <SelectField label="Branch" name="branch_id" noneLabel="No branch" options={toOptions(lookups.branches, lead?.branch_id)} defaultValue={lead?.branch_id} />
+          <SelectField
+            label="Source"
+            name="source_id"
+            noneLabel="Not set"
+            options={toOptions(lookups.sources, lead?.source_id)}
+            defaultValue={lead?.source_id}
+          />
+          <SelectField
+            label="Service"
+            name="service_id"
+            noneLabel="Not set"
+            options={toOptions(lookups.services, lead?.service_id)}
+            defaultValue={lead?.service_id}
+          />
+          <SelectField
+            label="Branch"
+            name="branch_id"
+            noneLabel="No branch"
+            options={toOptions(lookups.branches, lead?.branch_id)}
+            defaultValue={lead?.branch_id}
+          />
           <SelectField
             label="Assigned to"
             name="assigned_to"
             noneLabel="Unassigned"
-            options={lookups.members.map((m) => ({ value: m.id, label: m.name }))}
+            options={lookups.members.map((m) => ({
+              value: m.id,
+              label: m.name,
+            }))}
             defaultValue={lead?.assigned_to}
           />
           <Field label="Follow-up">
-            <DateTimePicker name="follow_up_at" tz={tz} defaultValue={toZonedInput(lead?.follow_up_at, tz)} placeholder="No follow-up" />
+            <DateTimePicker
+              name="follow_up_at"
+              tz={tz}
+              defaultValue={toZonedInput(lead?.follow_up_at, tz)}
+              placeholder="No follow-up"
+            />
           </Field>
           <div className="hidden sm:block" />
-          <TextAreaField label="Notes / enquiry" name="notes" defaultValue={lead?.notes ?? ""} rows={3} className="sm:col-span-2" />
+          <TextAreaField
+            label="Notes / enquiry"
+            name="notes"
+            defaultValue={lead?.notes ?? ""}
+            rows={3}
+            className="sm:col-span-2"
+          />
           <SubmitButton pending={pending} className="sm:col-span-2">
             {editing ? "Save changes" : "Add lead"}
           </SubmitButton>
