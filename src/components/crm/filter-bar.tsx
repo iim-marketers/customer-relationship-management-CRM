@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDownIcon, FilterIcon, SearchIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, FilterIcon, Loader2Icon, SearchIcon, XIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { useEffect, useRef, useTransition } from "react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MIN_SEARCH_LENGTH } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 export type FilterDef = {
@@ -43,8 +44,66 @@ function useFilters(filters: FilterDef[], keep: string[]) {
   return { router, pathname, params, pending, set, reset, facets };
 }
 
-export function FilterBar({ filters, className, keep = [] }: { filters: FilterDef[]; className?: string; keep?: string[] }) {
-  const { router, pathname, params, pending, set, reset, facets } = useFilters(filters, keep);
+function useLiveSearch() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [searching, start] = useTransition();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const current = params.get("q") ?? "";
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (input && document.activeElement !== input) input.value = current;
+  }, [current]);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const apply = (raw: string) => {
+    clearTimeout(timer.current);
+    const term = raw.trim();
+    const nextQ = term.length >= MIN_SEARCH_LENGTH ? term : "";
+    if (nextQ === current) return;
+    const next = new URLSearchParams(params);
+    if (nextQ) next.set("q", nextQ);
+    else next.delete("q");
+    next.delete("page");
+    start(() => router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false }));
+  };
+
+  const schedule = (raw: string) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => apply(raw), 250);
+  };
+
+  const clear = () => {
+    const input = inputRef.current;
+    if (input) {
+      input.value = "";
+      input.focus();
+    }
+    apply("");
+  };
+
+  return { inputRef, current, searching, apply, schedule, clear };
+}
+
+export function FilterBar({
+  filters,
+  className,
+  keep = [],
+  live = false,
+  placeholder = "Search…",
+}: {
+  filters: FilterDef[];
+  className?: string;
+  keep?: string[];
+  live?: boolean;
+  placeholder?: string;
+}) {
+  const { router, pathname, pending, set, reset, facets, params } = useFilters(filters, keep);
+  const search = useLiveSearch();
   const base = pathname.split("/").slice(0, 3).join("/");
 
   return (
@@ -59,14 +118,40 @@ export function FilterBar({ filters, className, keep = [] }: { filters: FilterDe
         >
           <form
             className="flex min-w-0 flex-1 items-center gap-1 py-1 pr-1 pl-2.5"
+            role="search"
             onSubmit={(e) => {
               e.preventDefault();
-              const q = new FormData(e.currentTarget).get("q")?.toString().trim();
-              if (q) router.push(`${base}/search?q=${encodeURIComponent(q)}`);
+              const q = new FormData(e.currentTarget).get("q")?.toString().trim() ?? "";
+              if (live) search.apply(q);
+              else if (q) router.push(`${base}/search?q=${encodeURIComponent(q)}`);
             }}
           >
-            <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
-            <input name="q" placeholder="Search…" className="h-7 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground" />
+            {live && search.searching ? (
+              <Loader2Icon className="size-4 shrink-0 animate-spin text-muted-foreground" />
+            ) : (
+              <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+            )}
+            <input
+              ref={live ? search.inputRef : undefined}
+              name="q"
+              type="search"
+              autoComplete="off"
+              defaultValue={live ? search.current : undefined}
+              onChange={live ? (e) => search.schedule(e.target.value) : undefined}
+              placeholder={placeholder}
+              aria-label="Search"
+              className="h-7 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+            />
+            {live && search.current && (
+              <button
+                type="button"
+                onClick={search.clear}
+                className="grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            )}
           </form>
           <PopoverTrigger asChild>
             <button

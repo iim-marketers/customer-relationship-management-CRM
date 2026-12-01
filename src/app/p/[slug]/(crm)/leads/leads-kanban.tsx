@@ -24,7 +24,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ClientLookups } from "@/lib/project";
 import type { Lead, Stage } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, stageSlug } from "@/lib/utils";
 import { type ActivityState, activityState, FollowUpChip, MemberAvatar, TintChip } from "./lead-ui";
 
 type Column = { stage: Stage; leads: Lead[]; count: number };
@@ -223,7 +223,7 @@ export function LeadsKanban({
               )}
               {count > limit && (
                 <Link
-                  href={`/p/${slug}/leads?view=list&stage=${stage.id}`}
+                  href={`/p/${slug}/leads?view=list&stage=${stageSlug(stage.name)}`}
                   className="rounded-md py-2 text-center text-xs font-medium text-info hover:bg-background"
                 >
                   View all {count} in list

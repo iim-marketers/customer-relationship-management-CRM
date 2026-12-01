@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmt } from "@/lib/dates";
 import { getLookups, getProjectContext } from "@/lib/project";
+import { cleanSearchTerm, contactSearchFilter } from "@/lib/search";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -27,12 +28,8 @@ async function Search({ params, searchParams }: Props) {
   const { q = "" } = await searchParams;
   const { supabase, project, tz, base } = await getProjectContext(slug);
   const lookups = await getLookups(slug);
-  const term = q.trim().replace(/[%,()*]/g, " ").slice(0, 80);
-  const digits = term.replace(/\D/g, "");
-
-  const filter = [`name.ilike.%${term}%`, `email.ilike.%${term}%`, digits.length >= 4 ? `phone_key.ilike.%${digits.slice(-10)}%` : null]
-    .filter(Boolean)
-    .join(",");
+  const term = cleanSearchTerm(q);
+  const filter = contactSearchFilter(term);
 
   const [leads, contacts] =
     term.length >= 2

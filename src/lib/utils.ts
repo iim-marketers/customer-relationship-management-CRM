@@ -18,3 +18,12 @@ export function idOrNull(v: FormDataEntryValue | null | undefined) {
 export function percent(n: number, d: number) {
   return d ? `${((n / d) * 100).toFixed(1)}%` : "0%";
 }
+
+export function stageSlug(name: string) {
+  return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+export function findStage<T extends { id: string; name: string }>(stages: T[], param: string | undefined) {
+  if (!param) return undefined;
+  return stages.find((s) => stageSlug(s.name) === param) ?? stages.find((s) => s.id === param);
+}

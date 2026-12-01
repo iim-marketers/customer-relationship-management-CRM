@@ -26,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fmt, resolveRange } from "@/lib/dates";
 import { getLookups, getProjectContext } from "@/lib/project";
 import type { Appointment, Lead } from "@/lib/types";
-import { cn, percent } from "@/lib/utils";
+import { cn, percent, stageSlug } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -210,7 +210,7 @@ async function Dashboard({ params, searchParams }: Props) {
             {s.stages.map((st) => (
               <Link
                 key={st.id}
-                href={`${base}/leads?stage=${st.id}${rangeQs}`}
+                href={`${base}/leads?stage=${stageSlug(st.name)}${rangeQs}`}
                 className="group rounded-lg border bg-background/50 p-4 transition-colors hover:border-primary/40 hover:bg-muted/40"
               >
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
