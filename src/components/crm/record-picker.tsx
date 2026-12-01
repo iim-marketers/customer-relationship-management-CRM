@@ -1,12 +1,23 @@
 "use client";
 
-import { CornerDownLeftIcon, Loader2Icon, SearchIcon, SearchXIcon, XIcon } from "lucide-react";
+import {
+  CornerDownLeftIcon,
+  Loader2Icon,
+  SearchIcon,
+  SearchXIcon,
+  XIcon,
+} from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { cn, initials } from "@/lib/utils";
 
-export type PickedRecord = { kind: "lead" | "contact"; id: string; name: string; phone: string | null };
+export type PickedRecord = {
+  kind: "lead" | "contact";
+  id: string;
+  name: string;
+  phone: string | null;
+};
 
 export function RecordPicker({
   projectId,
@@ -43,15 +54,28 @@ export function RecordPicker({
       const filter = `name.ilike.%${safe}%,phone.ilike.%${safe}%`;
       const [leads, contacts] = await Promise.all([
         kindKey.includes("lead")
-          ? supabase.from("leads").select("id, name, phone").eq("project_id", projectId).or(filter).limit(6)
+          ? supabase
+              .from("leads")
+              .select("id, name, phone")
+              .eq("project_id", projectId)
+              .or(filter)
+              .limit(6)
           : Promise.resolve({ data: [] }),
         kindKey.includes("contact")
-          ? supabase.from("contacts").select("id, name, phone").eq("project_id", projectId).or(filter).limit(6)
+          ? supabase
+              .from("contacts")
+              .select("id, name, phone")
+              .eq("project_id", projectId)
+              .or(filter)
+              .limit(6)
           : Promise.resolve({ data: [] }),
       ]);
       if (stale) return;
       setResults([
-        ...(contacts.data ?? []).map((r) => ({ kind: "contact" as const, ...r })),
+        ...(contacts.data ?? []).map((r) => ({
+          kind: "contact" as const,
+          ...r,
+        })),
         ...(leads.data ?? []).map((r) => ({ kind: "lead" as const, ...r })),
       ]);
       setSearchedFor(term);
@@ -66,7 +90,11 @@ export function RecordPicker({
   const singular = contactLabel.replace(/s$/, "");
   const groups = (["contact", "lead"] as const)
     .filter((k) => kinds.includes(k))
-    .map((k) => ({ kind: k, label: k === "lead" ? "Leads" : contactLabel, rows: results.filter((r) => r.kind === k) }))
+    .map((k) => ({
+      kind: k,
+      label: k === "lead" ? "Leads" : contactLabel,
+      rows: results.filter((r) => r.kind === k),
+    }))
     .filter((g) => g.rows.length > 0);
   const ordered = groups.flatMap((g) => g.rows);
   const showHeadings = kinds.length > 1;
@@ -81,7 +109,12 @@ export function RecordPicker({
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       setOpen(true);
-      if (ordered.length) setHighlight((i) => (i + (e.key === "ArrowDown" ? 1 : ordered.length - 1)) % ordered.length);
+      if (ordered.length)
+        setHighlight(
+          (i) =>
+            (i + (e.key === "ArrowDown" ? 1 : ordered.length - 1)) %
+            ordered.length,
+        );
     } else if (e.key === "Enter" && open && ordered[highlight]) {
       e.preventDefault();
       pick(ordered[highlight]);
@@ -99,10 +132,16 @@ export function RecordPicker({
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium">{value.name}</div>
           <div className="text-xs text-muted-foreground">
-            {value.kind === "lead" ? "Lead" : singular} · {value.phone ?? "No phone"}
+            {value.kind === "lead" ? "Lead" : singular} ·{" "}
+            {value.phone ?? "No phone"}
           </div>
         </div>
-        <button type="button" onClick={() => onChange(null)} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Clear">
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label="Clear"
+        >
           <XIcon className="size-4" />
         </button>
       </div>
@@ -112,7 +151,7 @@ export function RecordPicker({
   let index = -1;
   return (
     <div className="relative">
-      <SearchIcon className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
+      <SearchIcon className="pointer-events-none absolute top-2 left-3 size-4 text-muted-foreground" />
       <Input
         value={q}
         onChange={(e) => {
@@ -123,15 +162,22 @@ export function RecordPicker({
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
         placeholder="Search by name or phone…"
-        className="pr-9 pl-9"
+        className="pr-9 pl-8"
         role="combobox"
         aria-expanded={open && active}
         aria-controls={listId}
-        aria-activedescendant={open && ordered[highlight] ? `${listId}-${highlight}` : undefined}
+        aria-activedescendant={
+          open && ordered[highlight] ? `${listId}-${highlight}` : undefined
+        }
         aria-busy={loading}
         autoComplete="off"
       />
-      {loading && <Loader2Icon aria-label="Searching" className="absolute top-2.5 right-3 size-4 animate-spin text-muted-foreground" />}
+      {loading && (
+        <Loader2Icon
+          aria-label="Searching"
+          className="absolute top-2.5 right-3 size-4 animate-spin text-muted-foreground"
+        />
+      )}
       {open && active && (!loading || results.length > 0) && (
         <div
           id={listId}
@@ -145,14 +191,25 @@ export function RecordPicker({
           {ordered.length === 0 ? (
             <div className="flex flex-col items-center gap-1 px-3 py-6 text-center">
               <SearchXIcon className="size-5 text-muted-foreground/70" />
-              <span className="text-sm font-medium">No matches for “{term}”</span>
-              <span className="text-xs text-muted-foreground">Try a different name or phone number.</span>
+              <span className="text-sm font-medium">
+                No matches for “{term}”
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Try a different name or phone number.
+              </span>
             </div>
           ) : (
             groups.map((g) => (
-              <div key={g.kind} role="group" aria-label={g.label} className="not-first:mt-1 not-first:border-t not-first:pt-1">
+              <div
+                key={g.kind}
+                role="group"
+                aria-label={g.label}
+                className="not-first:mt-1 not-first:border-t not-first:pt-1"
+              >
                 {showHeadings && (
-                  <div className="px-2 pt-1.5 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{g.label}</div>
+                  <div className="px-2 pt-1.5 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                    {g.label}
+                  </div>
                 )}
                 {g.rows.map((r) => {
                   index += 1;
@@ -166,7 +223,10 @@ export function RecordPicker({
                       aria-selected={selected}
                       onMouseEnter={() => setHighlight(i)}
                       onClick={() => pick(r)}
-                      className={cn("flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5", selected && "bg-accent text-accent-foreground")}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5",
+                        selected && "bg-accent text-accent-foreground",
+                      )}
                     >
                       <Avatar name={r.name} kind={r.kind} />
                       <div className="min-w-0 flex-1">
@@ -174,10 +234,16 @@ export function RecordPicker({
                           <Highlight text={r.name} term={term} />
                         </div>
                         <div className="truncate text-xs text-muted-foreground tabular-nums">
-                          {r.phone ? <Highlight text={r.phone} term={term} /> : "No phone"}
+                          {r.phone ? (
+                            <Highlight text={r.phone} term={term} />
+                          ) : (
+                            "No phone"
+                          )}
                         </div>
                       </div>
-                      {selected && <CornerDownLeftIcon className="size-3.5 shrink-0 text-muted-foreground" />}
+                      {selected && (
+                        <CornerDownLeftIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      )}
                     </div>
                   );
                 })}
@@ -209,7 +275,9 @@ function Highlight({ text, term }: { text: string; term: string }) {
   return (
     <>
       {text.slice(0, at)}
-      <mark className="rounded-sm bg-primary/15 px-px text-inherit">{text.slice(at, at + term.length)}</mark>
+      <mark className="rounded-sm bg-primary/15 px-px text-inherit">
+        {text.slice(at, at + term.length)}
+      </mark>
       {text.slice(at + term.length)}
     </>
   );

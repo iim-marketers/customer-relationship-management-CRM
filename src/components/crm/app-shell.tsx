@@ -105,6 +105,7 @@ function ActivityMenuContent({
   alerts: Promise<Alerts>;
 }) {
   const alerts = use(alertsPromise);
+  const [open, setOpen] = useState(false);
   const count = alerts.overdueFollowUps + alerts.overdueTasks;
   const rows = [
     {
@@ -127,7 +128,7 @@ function ActivityMenuContent({
     },
   ];
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -143,36 +144,39 @@ function ActivityMenuContent({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" className="w-64 gap-0 p-0">
         <div className="border-b px-3 py-2 text-sm font-semibold">
           Activities
         </div>
-        <div className="py-1">
+        <div className="flex flex-col gap-0.5 p-1">
           {rows.map((a) => (
             <Link
               key={a.label}
               href={a.href}
-              className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-muted"
+              onClick={() => setOpen(false)}
+              className="group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               <span
                 className={cn(
-                  "grid size-8 place-items-center rounded-full",
+                  "grid size-7 shrink-0 place-items-center rounded-full transition-colors",
                   a.n === 0
-                    ? "bg-muted text-muted-foreground"
+                    ? "bg-muted text-muted-foreground group-hover:bg-background group-focus-visible:bg-background"
                     : a.tone === "late"
                       ? "bg-destructive/12 text-destructive"
                       : "bg-warning/15 text-warning",
                 )}
               >
-                <ClockIcon className="size-4" />
+                <ClockIcon className="size-3.5" />
               </span>
-              <span className="flex-1">{a.label}</span>
+              <span className="flex-1 text-xs text-foreground/80 group-hover:text-foreground group-focus-visible:text-foreground">
+                {a.label}
+              </span>
               <span
                 className={cn(
-                  "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+                  "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums transition-colors",
                   a.n > 0
                     ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-muted-foreground",
+                    : "bg-muted text-muted-foreground group-hover:bg-background group-focus-visible:bg-background",
                 )}
               >
                 {a.n}

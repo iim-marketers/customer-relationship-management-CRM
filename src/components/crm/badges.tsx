@@ -24,7 +24,7 @@ const APPT_COLORS: Record<AppointmentStatus, string> = {
   rescheduled: "#a78bfa",
   completed: "#22c55e",
   no_show: "#f97316",
-  cancelled: "#78716c",
+  cancelled: "#ef4444",
 };
 
 export function AppointmentBadge({ status }: { status: AppointmentStatus }) {
