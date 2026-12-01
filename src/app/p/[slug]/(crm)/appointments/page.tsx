@@ -1,22 +1,20 @@
 import { io } from "next/cache";
 import { dbError } from "@/lib/errors";
-import { CalendarCheckIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { AppointmentStatusMenu } from "@/components/crm/appointment-status-menu";
 import { DayStrip } from "@/components/crm/day-strip";
 import { AppointmentDialog } from "@/components/crm/dialogs/appointment-dialog";
 import { ActiveFilters, FilterBar, type FilterDef } from "@/components/crm/filter-bar";
+import { NavTransitionProvider } from "@/components/crm/nav-transition";
 import { PageHeader } from "@/components/crm/page-header";
-import { EmptyState, Panel } from "@/components/crm/panel";
 import { RefreshButton } from "@/components/crm/refresh-button";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { addDaysYmd, dayBounds, fmt, isYmd, weekStart, ymdInTz } from "@/lib/dates";
+import { addDaysYmd, dayBounds, fmt, isYmd, toZonedInput, weekStart, ymdInTz } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
 import { APPOINTMENT_STATUSES, type Appointment } from "@/lib/types";
-import { AppointmentRowActions } from "./row-actions";
+import { type AppointmentRow, AppointmentsSkeleton, AppointmentsTable } from "./appointments-table";
 
 export const metadata: Metadata = { title: "Appointments" };
 
@@ -29,8 +27,8 @@ export default function AppointmentsPage(props: Props) {
       fallback={
         <div className="space-y-4 pt-3">
           <Skeleton className="h-10 w-56" />
-          <Skeleton className="h-20 rounded-lg" />
-          <Skeleton className="h-64 rounded-lg" />
+          <Skeleton className="h-16 rounded-lg" />
+          <AppointmentsSkeleton />
         </div>
       }
     >
@@ -82,8 +80,25 @@ async function Appointments({ params, searchParams }: Props) {
   const rows = (data ?? []) as unknown as Appointment[];
   const marked = [...new Set((weekRows ?? []).map((r) => ymdInTz(new Date(r.scheduled_at), tz)))];
   const dayLabel = selected === today ? "Today" : fmt.longDay(selected);
-  const find = (list: { id: string; name: string }[], id: string | null) => list.find((x) => x.id === id)?.name;
-  const defaultWhen = `${selected}T${selected === today ? fmt.time(new Date(now.getTime() + 3600_000).toISOString(), tz).slice(0, 2) : "10"}:00`;
+  const find = (list: { id: string; name: string }[], id: string | null) => list.find((x) => x.id === id)?.name ?? null;
+  const tableRows: AppointmentRow[] = rows.map((a) => {
+    const who = a.contact ?? a.lead;
+    return {
+      id: a.id,
+      scheduledAt: a.scheduled_at,
+      time: fmt.time(a.scheduled_at, tz),
+      duration: a.duration_minutes,
+      name: who?.name ?? null,
+      href: a.contact ? `${base}/contacts/${a.contact.id}` : a.lead ? `${base}/leads/${a.lead.id}` : null,
+      phone: who?.phone ?? null,
+      service: find(lookups.services, a.service_id),
+      branch: find(lookups.branches, a.branch_id),
+      assignee: a.assigned_to ? lookups.memberName(a.assigned_to) || null : null,
+      notes: a.notes,
+      status: a.status,
+    };
+  });
+  const defaultWhen = `${selected}T${selected === today ? toZonedInput(new Date(now.getTime() + 3600_000), tz).slice(11, 13) : "10"}:00`;
 
   const filterDefs: FilterDef[] = [
     { key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) },
@@ -92,7 +107,7 @@ async function Appointments({ params, searchParams }: Props) {
   ];
 
   return (
-    <>
+    <NavTransitionProvider>
       <PageHeader
         title="Appointments"
         description={`${rows.length} appointment${rows.length === 1 ? "" : "s"} · ${dayLabel}`}
@@ -119,45 +134,15 @@ async function Appointments({ params, searchParams }: Props) {
       />
       <ActiveFilters filters={filterDefs} keep={["date"]} className="mb-3 flex-wrap" />
       <DayStrip selected={selected} today={today} marked={marked} />
-      <Panel title={dayLabel} icon={CalendarCheckIcon} bodyClassName="p-0">
-        {error ? (
-          <EmptyState className="m-4">Couldn&apos;t load appointments. {dbError(error)}</EmptyState>
-        ) : rows.length === 0 ? (
-          <EmptyState className="m-4">No appointments scheduled for {dayLabel}.</EmptyState>
-        ) : (
-          <ul className="divide-y">
-            {rows.map((a) => {
-              const who = a.contact ?? a.lead;
-              const href = a.contact ? `${base}/contacts/${a.contact.id}` : a.lead ? `${base}/leads/${a.lead.id}` : null;
-              return (
-                <li key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-3 sm:flex-nowrap">
-                  <div className="w-16 shrink-0 text-center">
-                    <div className="text-lg font-bold tabular-nums">{fmt.time(a.scheduled_at, tz)}</div>
-                    <div className="text-xs text-muted-foreground">{a.duration_minutes} min</div>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    {href ? (
-                      <Link href={href} className="font-semibold hover:underline">
-                        {who?.name}
-                      </Link>
-                    ) : (
-                      <span className="font-semibold">Deleted record</span>
-                    )}
-                    <div className="truncate text-sm text-muted-foreground">
-                      {[who?.phone, find(lookups.services, a.service_id), find(lookups.branches, a.branch_id), a.assigned_to && lookups.memberName(a.assigned_to)]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </div>
-                    {a.notes && <div className="truncate text-xs text-muted-foreground">{a.notes}</div>}
-                  </div>
-                  <AppointmentStatusMenu slug={slug} id={a.id} status={a.status} />
-                  <AppointmentRowActions slug={slug} id={a.id} tz={tz} scheduledAt={a.scheduled_at} canDelete={ctx.canDelete} />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Panel>
-    </>
+      <AppointmentsTable
+        key={[selected, sp.branch, sp.status, sp.assigned].join("|")}
+        slug={slug}
+        tz={tz}
+        canDelete={ctx.canDelete}
+        dayLabel={dayLabel}
+        rows={tableRows}
+        error={error ? dbError(error) : null}
+      />
+    </NavTransitionProvider>
   );
 }

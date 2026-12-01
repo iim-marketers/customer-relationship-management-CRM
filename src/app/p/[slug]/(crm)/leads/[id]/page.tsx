@@ -26,6 +26,8 @@ import { Panel } from "@/components/crm/panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CenteredTabsList } from "@/components/crm/centered-tabs-list";
+import { ResettingTabs } from "@/components/crm/resetting-tabs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fmt, formatDuration, toZonedInput } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
@@ -312,9 +314,9 @@ async function LeadDetail({ params }: Props) {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
         <Panel className="min-w-0" bodyClassName="p-0">
-          <Tabs defaultValue={lead.stage_id} className="gap-0">
+          <ResettingTabs initialValue={lead.stage_id} className="gap-0">
             <div className="border-b p-3">
-              <TabsList className="h-auto w-full justify-start overflow-x-auto p-1 [scrollbar-width:none]">
+              <CenteredTabsList className="h-auto w-full justify-start overflow-x-auto p-1 [scrollbar-width:none]">
                 {lookups.stages.map((s, i) => (
                   <TabsTrigger
                     key={s.id}
@@ -331,7 +333,7 @@ async function LeadDetail({ params }: Props) {
                     {s.name}
                   </TabsTrigger>
                 ))}
-              </TabsList>
+              </CenteredTabsList>
             </div>
 
             {lookups.stages.slice(0, currentIndex + 1).map((s) => {
@@ -387,7 +389,7 @@ async function LeadDetail({ params }: Props) {
                 </TabsContent>
               );
             })}
-          </Tabs>
+          </ResettingTabs>
         </Panel>
 
         <aside className="order-first flex min-w-0 flex-col gap-4 xl:order-none">
