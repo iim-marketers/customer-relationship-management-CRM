@@ -254,7 +254,13 @@ export function TodoSkeleton() {
   );
 }
 
-function TableCard({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
+function TableCard({
+  children,
+  footer,
+}: {
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
   return (
     <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
       <Table className="min-w-xl table-fixed">{children}</Table>
@@ -299,20 +305,11 @@ function Section({
         )}
       >
         {title}
-        <span
-          className={cn(
-            "rounded-full px-1.5 py-0.5 text-[10px]",
-            danger ? "bg-destructive/15" : "bg-muted",
-          )}
-        >
-          {count}
-        </span>
       </h2>
       {children}
     </section>
   );
 }
-
 
 function TodoTable({
   items,
