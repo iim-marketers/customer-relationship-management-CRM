@@ -8,10 +8,10 @@ import { TaskDialog } from "@/components/crm/dialogs/task-dialog";
 import { PageHeader } from "@/components/crm/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { addDaysYmd, dayBounds, fmt, isYmd, weekStart, ymdInTz } from "@/lib/dates";
+import { addDaysYmd, dayBounds, fmt, isYmd, toZonedInput, weekStart, ymdInTz } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
 import { findStage, stageSlug } from "@/lib/utils";
-import { TodoBoard, type TodoItem } from "./todo-board";
+import { TodoBoard, TodoSkeleton, type TodoItem } from "./todo-board";
 
 export const metadata: Metadata = { title: "To-Do" };
 
@@ -23,10 +23,13 @@ export default function TodoPage(props: Props) {
       fallback={
         <div className="space-y-4 pt-3">
           <Skeleton className="h-10 w-56" />
-          <Skeleton className="h-20 rounded-lg" />
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-lg" />
-          ))}
+          <Skeleton className="h-16 rounded-lg" />
+          <div className="flex gap-2">
+            {[16, 24, 18, 24, 22].map((w, i) => (
+              <Skeleton key={i} className="h-8 rounded-full" style={{ width: `${w * 4}px` }} />
+            ))}
+          </div>
+          <TodoSkeleton />
         </div>
       }
     >
@@ -137,7 +140,7 @@ async function Todo({ params, searchParams }: Props) {
             contactLabel={project.contact_label}
             lookups={cl}
             currentUserId={user.id}
-            defaultDue={`${selected}T${selected === today ? String(Math.min(23, Number(fmt.time(now.toISOString(), tz).slice(0, 2)) + 1)).padStart(2, "0") : "10"}:00`}
+            defaultDue={`${selected}T${selected === today ? String(Math.min(23, Number(toZonedInput(now, tz).slice(11, 13)) + 1)).padStart(2, "0") : "10"}:00`}
             trigger={
               <Button>
                 <PlusIcon /> Add task
