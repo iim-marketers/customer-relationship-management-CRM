@@ -1,5 +1,6 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { authError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
@@ -11,14 +12,14 @@ export async function GET(request: NextRequest) {
   const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/projects";
 
   const supabase = await createClient();
-  let errorMessage = "Missing confirmation token";
+  let errorMessage = "This link is incomplete. Open the full link from your email.";
 
   if (tokenHash && type) {
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-    errorMessage = error?.message ?? "";
+    errorMessage = error ? authError(error) : "";
   } else if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    errorMessage = error?.message ?? "";
+    errorMessage = error ? authError(error) : "";
   }
 
   if (errorMessage) {

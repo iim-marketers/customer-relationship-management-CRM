@@ -19,22 +19,31 @@ export function LeadFormDialog({
   lead,
   defaultStageId,
   trigger,
+  open: openProp,
+  onOpenChange,
 }: {
   slug: string;
   tz: string;
   lookups: ClientLookups;
   lead?: Lead;
   defaultStageId?: string;
-  trigger: React.ReactNode;
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
   const { pending, run } = useAction();
   const router = useRouter();
   const editing = Boolean(lead);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{editing ? "Edit lead" : "Add lead"}</DialogTitle>

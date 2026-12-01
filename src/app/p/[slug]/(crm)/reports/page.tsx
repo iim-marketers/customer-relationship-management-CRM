@@ -1,17 +1,18 @@
 import { io } from "next/cache";
+import { dbError } from "@/lib/errors";
 import { ActivityIcon, CalendarXIcon, ClipboardListIcon, UserCheckIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { FilterBar } from "@/components/crm/filter-bar";
+import { ActiveFilters, FilterBar } from "@/components/crm/filter-bar";
 import { PageHeader } from "@/components/crm/page-header";
 import { EmptyState, Panel } from "@/components/crm/panel";
 import { StatCard } from "@/components/crm/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { addDaysYmd, RANGE_OPTIONS, resolveRange, ymdInTz } from "@/lib/dates";
 import { getLookups, getProjectContext } from "@/lib/project";
 import { percent } from "@/lib/utils";
+import { BreakdownTable } from "./breakdown-table";
 import { TrendChart } from "./trend-chart";
 
 export const metadata: Metadata = { title: "Reports" };
@@ -71,14 +72,17 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
   ];
 
   const header = (
-    <PageHeader title="Reports & Analytics" description={`Performance overview · ${range.label}`} search={<FilterBar filters={filters} />} />
+    <>
+      <PageHeader title="Reports & Analytics" description={`Performance overview · ${range.label}`} search={<FilterBar filters={filters} />} />
+      <ActiveFilters filters={filters} className="-mt-1 mb-4 flex-wrap" />
+    </>
   );
 
   if (error || !r) {
     return (
       <>
         {header}
-        <EmptyState>Couldn&apos;t load the report{error ? `: ${error.message}` : ""}.</EmptyState>
+        <EmptyState>Couldn&apos;t load the report. {error ? dbError(error) : "Please try again."}</EmptyState>
       </>
     );
   }
@@ -133,10 +137,10 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Service breakdown" bodyClassName="p-0">
-          <BreakdownTable rows={r.services} label="Service" />
+          <BreakdownTable rows={r.services} label="Service" noun="services" />
         </Panel>
         <Panel title="Team performance" bodyClassName="p-0">
-          <BreakdownTable rows={r.team} label="Team member" />
+          <BreakdownTable rows={r.team} label="Team member" noun="team members" />
         </Panel>
       </div>
     </>
@@ -180,32 +184,6 @@ function MeterList({
         </li>
       ))}
     </ul>
-  );
-}
-
-function BreakdownTable({ rows, label }: { rows: Row[]; label: string }) {
-  if (rows.length === 0) return <EmptyState className="m-4">No data in this scope.</EmptyState>;
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow className="text-[11px] tracking-wider uppercase">
-          <TableHead className="pl-4">{label}</TableHead>
-          <TableHead className="text-right">Leads</TableHead>
-          <TableHead className="text-right">Converted</TableHead>
-          <TableHead className="pr-4 text-right">Conv. %</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.name}>
-            <TableCell className="max-w-56 truncate pl-4 font-medium">{row.name}</TableCell>
-            <TableCell className="text-right tabular-nums">{row.count}</TableCell>
-            <TableCell className="text-right tabular-nums">{row.converted}</TableCell>
-            <TableCell className="pr-4 text-right tabular-nums">{percent(row.converted, row.count)}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
   );
 }
 

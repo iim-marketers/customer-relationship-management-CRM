@@ -1,10 +1,13 @@
 "use client";
 
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ColorBadge } from "@/components/crm/badges";
 import { Field, SelectField, TextField } from "@/components/crm/fields";
 import { EmptyState } from "@/components/crm/panel";
+import { SortableHead } from "@/components/crm/sortable-head";
+import { TablePagination } from "@/components/crm/table-pagination";
+import { useTableState } from "@/components/crm/use-table-state";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
 import { SubmitButton } from "@/components/submit-button";
 import {
@@ -111,9 +114,22 @@ function RecordDialog({
 export function MasterList({ slug, table, rows, isAdmin }: { slug: string; table: MasterTable; rows: MasterRow[]; isAdmin: boolean }) {
   const config = MASTER_TABLES[table];
   const { pending, run } = useAction();
-  const columns = config.fields.filter((f) => "column" in f && f.column);
+  const columns = useMemo(() => config.fields.filter((f) => "column" in f && f.column), [config]);
   const hasActive = config.fields.some((f) => f.name === "is_active");
   const isStages = table === "lead_stages";
+  const sorters = useMemo(
+    () =>
+      Object.fromEntries([
+        ...columns.map((c) => [
+          c.name,
+          (row: MasterRow) => (c.type === "select" ? (c.options?.find((o) => o.value === row[c.name])?.label ?? row[c.name]) : row[c.name]),
+        ]),
+        ["is_active", (row: MasterRow) => Boolean(row.is_active)],
+      ]),
+    [columns],
+  );
+  const view = useTableState(rows, { sorters: isStages ? {} : sorters });
+  const sortProps = { sort: view.sort, onSort: view.onSort };
 
   return (
     <div className="space-y-3">
@@ -135,20 +151,22 @@ export function MasterList({ slug, table, rows, isAdmin }: { slug: string; table
       {rows.length === 0 ? (
         <EmptyState>No {config.title.toLowerCase()} yet.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
+        <div className="overflow-hidden rounded-xl border">
           <Table>
             <TableHeader>
               <TableRow>
                 {isStages && <TableHead className="w-24">Order</TableHead>}
-                {columns.map((c) => (
-                  <TableHead key={c.name}>{c.label}</TableHead>
-                ))}
-                {hasActive && <TableHead className="w-24">Active</TableHead>}
+                {columns.map((c) =>
+                  isStages ? <TableHead key={c.name}>{c.label}</TableHead> : <SortableHead key={c.name} label={c.label} sortKey={c.name} {...sortProps} />,
+                )}
+                {hasActive && <SortableHead label="Active" sortKey="is_active" className="w-24" {...sortProps} />}
                 {isAdmin && <TableHead className="w-24 text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row, i) => (
+              {view.rows.map((row, idx) => {
+                const i = view.offset + idx;
+                return (
                 <TableRow key={row.id}>
                   {isStages && (
                     <TableCell>
@@ -240,9 +258,11 @@ export function MasterList({ slug, table, rows, isAdmin }: { slug: string; table
                     </TableCell>
                   )}
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
+          <TablePagination {...view.pagination} sizes={[10, 25, 50]} noun={config.title.toLowerCase()} />
         </div>
       )}
     </div>

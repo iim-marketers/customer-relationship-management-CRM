@@ -2,10 +2,11 @@
 
 import { CircleXIcon, EllipsisIcon, InboxIcon, MailIcon, MapPinIcon, PhoneIcon, PlusIcon, RepeatIcon, Trash2Icon, TrophyIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { deleteLead, moveLeadStage } from "@/app/p/[slug]/(crm)/actions";
+import { NETWORK_ERROR } from "@/lib/errors";
 import { LeadFormDialog } from "@/components/crm/dialogs/lead-form-dialog";
 import { useAction } from "@/components/crm/use-action";
 import {
@@ -23,7 +24,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ClientLookups } from "@/lib/project";
 import type { Lead, Stage } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, stageSlug } from "@/lib/utils";
 import { type ActivityState, activityState, FollowUpChip, MemberAvatar, TintChip } from "./lead-ui";
 
 type Column = { stage: Stage; leads: Lead[]; count: number };
@@ -137,9 +138,14 @@ export function LeadsKanban({
     if (!leadId || from === stageId) return;
     start(async () => {
       move({ leadId, to: stageId });
-      const r = await moveLeadStage(slug, leadId, stageId);
-      if (r.ok) toast.success(r.message);
-      else toast.error(r.error);
+      try {
+        const r = await moveLeadStage(slug, leadId, stageId);
+        if (r.ok) toast.success(r.message);
+        else toast.error(r.error);
+      } catch (e) {
+        unstable_rethrow(e);
+        toast.error(NETWORK_ERROR);
+      }
     });
   };
 
@@ -151,7 +157,7 @@ export function LeadsKanban({
       onDrop={autoScroll.end}
       onDragEnd={autoScroll.end}
       className={cn(
-        "-mx-3 flex scroll-px-3 gap-3 overflow-x-auto px-3 pb-3 sm:-mx-4 sm:scroll-px-4 sm:px-4 lg:-mx-6 lg:scroll-px-6 lg:px-6",
+        "-mx-3 -mb-8 flex scroll-px-3 gap-3 overflow-x-auto px-3 pb-3 sm:-mx-4 sm:scroll-px-4 sm:px-4 lg:-mx-6 lg:scroll-px-6 lg:px-6",
         autoScroll.active ? "snap-none" : "snap-x",
       )}
     >
@@ -170,7 +176,7 @@ export function LeadsKanban({
             }}
             onDrop={(e) => onDrop(stage.id, e)}
             className={cn(
-              "group/col flex h-[calc(100svh-14rem)] min-h-96 w-[85vw] max-w-72 shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-t-[3px] bg-muted/60 transition-colors sm:w-72 dark:bg-muted/30",
+              "group/col flex h-[calc(100svh-12.5rem)] min-h-96 w-[85vw] max-w-72 shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-t-[3px] bg-muted/60 transition-colors sm:w-72 dark:bg-muted/30",
               dragOver === stage.id && "border-primary/50 bg-accent/70 dark:bg-accent/40",
             )}
             style={{ borderTopColor: stage.color }}
@@ -192,7 +198,7 @@ export function LeadsKanban({
                   lookups={lookups}
                   defaultStageId={stage.id}
                   trigger={
-                    <Button variant="ghost" size="icon-xs" aria-label={`Add lead to ${stage.name}`} className="ml-auto text-muted-foreground hover:bg-background">
+                    <Button variant="outline" size="icon-xs" aria-label={`Add lead to ${stage.name}`} title={`Add lead to ${stage.name}`} className="ml-auto text-muted-foreground">
                       <PlusIcon />
                     </Button>
                   }
@@ -217,28 +223,13 @@ export function LeadsKanban({
               )}
               {count > limit && (
                 <Link
-                  href={`/p/${slug}/leads?view=list&stage=${stage.id}`}
+                  href={`/p/${slug}/leads?view=list&stage=${stageSlug(stage.name)}`}
                   className="rounded-md py-2 text-center text-xs font-medium text-info hover:bg-background"
                 >
                   View all {count} in list
                 </Link>
               )}
             </div>
-
-            <LeadFormDialog
-              slug={slug}
-              tz={tz}
-              lookups={lookups}
-              defaultStageId={stage.id}
-              trigger={
-                <button
-                  type="button"
-                  className="mx-2 mb-2 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-background hover:text-foreground"
-                >
-                  <PlusIcon className="size-3.5" /> Add lead
-                </button>
-              }
-            />
           </section>
         );
       })}
@@ -366,7 +357,7 @@ function LeadCard({
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Delete {lead.name}?</AlertDialogTitle>
-              <AlertDialogDescription>This removes the lead and its activity history. It can&apos;t be undone.</AlertDialogDescription>
+              <AlertDialogDescription>This removes the lead, its tasks and activity history. Its appointments move to the converted contact if there is one, otherwise they&apos;re deleted too. It can&apos;t be undone.</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>

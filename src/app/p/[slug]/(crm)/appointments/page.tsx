@@ -1,4 +1,5 @@
 import { io } from "next/cache";
+import { dbError } from "@/lib/errors";
 import { CalendarCheckIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -6,7 +7,7 @@ import { Suspense } from "react";
 import { AppointmentStatusMenu } from "@/components/crm/appointment-status-menu";
 import { DayStrip } from "@/components/crm/day-strip";
 import { AppointmentDialog } from "@/components/crm/dialogs/appointment-dialog";
-import { FilterBar } from "@/components/crm/filter-bar";
+import { ActiveFilters, FilterBar, type FilterDef } from "@/components/crm/filter-bar";
 import { PageHeader } from "@/components/crm/page-header";
 import { EmptyState, Panel } from "@/components/crm/panel";
 import { RefreshButton } from "@/components/crm/refresh-button";
@@ -84,6 +85,12 @@ async function Appointments({ params, searchParams }: Props) {
   const find = (list: { id: string; name: string }[], id: string | null) => list.find((x) => x.id === id)?.name;
   const defaultWhen = `${selected}T${selected === today ? fmt.time(new Date(now.getTime() + 3600_000).toISOString(), tz).slice(0, 2) : "10"}:00`;
 
+  const filterDefs: FilterDef[] = [
+    { key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) },
+    { key: "status", label: "Status", allLabel: "All statuses", options: APPOINTMENT_STATUSES },
+    { key: "assigned", label: "With", allLabel: "Everyone", options: cl.members.map((m) => ({ value: m.id, label: m.name })) },
+  ];
+
   return (
     <>
       <PageHeader
@@ -107,29 +114,23 @@ async function Appointments({ params, searchParams }: Props) {
           </>
         }
         search={
-          <FilterBar
-            keep={["date"]}
-            filters={[
-              { key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) },
-              { key: "status", label: "Status", allLabel: "All statuses", options: APPOINTMENT_STATUSES },
-              { key: "assigned", label: "With", allLabel: "Everyone", options: cl.members.map((m) => ({ value: m.id, label: m.name })) },
-            ]}
-          />
+          <FilterBar keep={["date"]} filters={filterDefs} />
         }
       />
+      <ActiveFilters filters={filterDefs} keep={["date"]} className="mb-3 flex-wrap" />
       <DayStrip selected={selected} today={today} marked={marked} />
-      <Panel title={dayLabel} icon={CalendarCheckIcon} bodyClassName="p-2">
+      <Panel title={dayLabel} icon={CalendarCheckIcon} bodyClassName="p-0">
         {error ? (
-          <EmptyState className="m-2">Couldn&apos;t load appointments: {error.message}</EmptyState>
+          <EmptyState className="m-4">Couldn&apos;t load appointments. {dbError(error)}</EmptyState>
         ) : rows.length === 0 ? (
-          <EmptyState className="m-2">No appointments scheduled for {dayLabel}.</EmptyState>
+          <EmptyState className="m-4">No appointments scheduled for {dayLabel}.</EmptyState>
         ) : (
           <ul className="divide-y">
             {rows.map((a) => {
               const who = a.contact ?? a.lead;
               const href = a.contact ? `${base}/contacts/${a.contact.id}` : a.lead ? `${base}/leads/${a.lead.id}` : null;
               return (
-                <li key={a.id} className="flex flex-wrap items-center gap-3 px-2 py-3 sm:flex-nowrap">
+                <li key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-3 sm:flex-nowrap">
                   <div className="w-16 shrink-0 text-center">
                     <div className="text-lg font-bold tabular-nums">{fmt.time(a.scheduled_at, tz)}</div>
                     <div className="text-xs text-muted-foreground">{a.duration_minutes} min</div>

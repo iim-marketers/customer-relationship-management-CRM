@@ -1,4 +1,5 @@
 import "server-only";
+import { UserError } from "@/lib/errors";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -90,7 +91,7 @@ export function clientLookups(l: Lookups) {
     branches: l.branches,
     members: l.members
       .filter((m) => m.is_active)
-      .map((m) => ({ id: m.user_id, name: m.profile?.full_name || m.profile?.email || "Unknown", role: m.role })),
+      .map((m) => ({ id: m.user_id, name: m.profile?.full_name || m.profile?.email || "Unknown", email: m.profile?.email ?? null, role: m.role })),
   };
 }
 
@@ -98,7 +99,7 @@ export type ClientLookups = ReturnType<typeof clientLookups>;
 
 export async function authorizeProject(slug: string, opts: { admin?: boolean; manager?: boolean } = {}) {
   const ctx = await getProjectContext(slug);
-  if (opts.admin && !ctx.isAdmin) throw new Error("Only project admins can do this.");
-  if (opts.manager && !ctx.canDelete) throw new Error("You don't have permission to do this.");
+  if (opts.admin && !ctx.isAdmin) throw new UserError("Only project admins can do this.");
+  if (opts.manager && !ctx.canDelete) throw new UserError("You don't have permission to do this.");
   return ctx;
 }

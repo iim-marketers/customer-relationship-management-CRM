@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmt } from "@/lib/dates";
 import { getLookups, getProjectContext } from "@/lib/project";
+import { cleanSearchTerm, contactSearchFilter } from "@/lib/search";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -27,12 +28,8 @@ async function Search({ params, searchParams }: Props) {
   const { q = "" } = await searchParams;
   const { supabase, project, tz, base } = await getProjectContext(slug);
   const lookups = await getLookups(slug);
-  const term = q.trim().replace(/[%,()*]/g, " ").slice(0, 80);
-  const digits = term.replace(/\D/g, "");
-
-  const filter = [`name.ilike.%${term}%`, `email.ilike.%${term}%`, digits.length >= 4 ? `phone_key.ilike.%${digits.slice(-10)}%` : null]
-    .filter(Boolean)
-    .join(",");
+  const term = cleanSearchTerm(q);
+  const filter = contactSearchFilter(term);
 
   const [leads, contacts] =
     term.length >= 2
@@ -53,14 +50,14 @@ async function Search({ params, searchParams }: Props) {
         <EmptyState>Type at least 2 characters.</EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title={`Leads (${leads.data?.length ?? 0})`} bodyClassName="p-2">
+          <Panel title={`Leads (${leads.data?.length ?? 0})`} bodyClassName="p-0">
             {(leads.data ?? []).length === 0 ? (
-              <EmptyState className="m-2">No leads found.</EmptyState>
+              <EmptyState className="m-4">No leads found.</EmptyState>
             ) : (
               <ul className="divide-y">
                 {(leads.data ?? []).map((l) => (
                   <li key={l.id}>
-                    <Link href={`${base}/leads/${l.id}`} className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/50">
+                    <Link href={`${base}/leads/${l.id}`} className="flex items-center gap-3 px-5 py-2.5 hover:bg-muted/50">
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold">{l.name}</div>
                         <div className="truncate text-sm text-muted-foreground">{[l.phone, l.email, fmt.date(l.created_at, tz)].filter(Boolean).join(" · ")}</div>
@@ -72,14 +69,14 @@ async function Search({ params, searchParams }: Props) {
               </ul>
             )}
           </Panel>
-          <Panel title={`${project.contact_label} (${contacts.data?.length ?? 0})`} bodyClassName="p-2">
+          <Panel title={`${project.contact_label} (${contacts.data?.length ?? 0})`} bodyClassName="p-0">
             {(contacts.data ?? []).length === 0 ? (
-              <EmptyState className="m-2">No {project.contact_label.toLowerCase()} found.</EmptyState>
+              <EmptyState className="m-4">No {project.contact_label.toLowerCase()} found.</EmptyState>
             ) : (
               <ul className="divide-y">
                 {(contacts.data ?? []).map((c) => (
                   <li key={c.id}>
-                    <Link href={`${base}/contacts/${c.id}`} className="block rounded-lg px-2 py-2.5 hover:bg-muted/50">
+                    <Link href={`${base}/contacts/${c.id}`} className="block px-5 py-2.5 hover:bg-muted/50">
                       <div className="truncate font-semibold">{c.name}</div>
                       <div className="truncate text-sm text-muted-foreground">{[c.phone, c.email, fmt.date(c.created_at, tz)].filter(Boolean).join(" · ")}</div>
                     </Link>

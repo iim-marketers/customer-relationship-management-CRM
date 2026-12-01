@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
+import { authError, caughtError, dbError } from "@/lib/errors";
 import { authorizeProject } from "@/lib/project";
 import { RECORDINGS_BUCKET } from "@/lib/recordings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,16 +19,8 @@ async function run<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<
     return result;
   } catch (e) {
     unstable_rethrow(e);
-    return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
+    return { ok: false, error: caughtError(e) };
   }
-}
-
-function friendly(message: string) {
-  if (message.includes("violates foreign key constraint") && message.includes("lead_stages")) {
-    return "Move leads out of this stage first.";
-  }
-  if (message.includes("duplicate key")) return "An entry with that name already exists.";
-  return message;
 }
 
 const LOGO_BUCKET = "project-logos";
@@ -80,7 +73,7 @@ export async function updateProjectProfile(slug: string, formData: FormData) {
         timezone,
       })
       .eq("id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     await pruneLogos(ctx.supabase, ctx.project.id, logo);
     return { ok: true, message: "Project updated" };
   });
@@ -100,10 +93,10 @@ export async function deleteProject(slug: string, confirmSlug: string) {
       .from("project_members")
       .select("user_id")
       .eq("project_id", ctx.project.id);
-    if (membersError) return { ok: false, error: membersError.message };
+    if (membersError) return { ok: false, error: dbError(membersError) };
 
     const { error } = await ctx.supabase.from("projects").delete().eq("id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     await pruneLogos(admin, ctx.project.id, null);
     await emptyFolder(admin, RECORDINGS_BUCKET, ctx.project.id);
 
@@ -171,7 +164,7 @@ export async function addMember(slug: string, formData: FormData) {
         email_confirm: true,
         user_metadata: { full_name: fullName ?? email.split("@")[0] },
       });
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: authError(error) };
       userId = data.user.id;
     }
 
@@ -181,7 +174,7 @@ export async function addMember(slug: string, formData: FormData) {
       role,
       branch_id: branchId,
     });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return {
       ok: true,
       message: existing ? "Existing login added to this CRM" : "Account created — they can sign in at /login",
@@ -214,7 +207,7 @@ export async function updateMember(slug: string, userId: string, formData: FormD
       .update({ role, branch_id: branchId })
       .eq("project_id", ctx.project.id)
       .eq("user_id", userId);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Member updated" };
   });
 }
@@ -235,7 +228,7 @@ export async function setMemberActive(slug: string, userId: string, active: bool
       .update({ is_active: active })
       .eq("project_id", ctx.project.id)
       .eq("user_id", userId);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: active ? "Member activated" : "Member deactivated" };
   });
 }
@@ -252,7 +245,7 @@ export async function removeMember(slug: string, userId: string) {
       .maybeSingle();
     if (target?.role === "owner" && ctx.role !== "owner") return { ok: false, error: "Only owners can remove an owner." };
     const { error } = await ctx.supabase.from("project_members").delete().eq("project_id", ctx.project.id).eq("user_id", userId);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Member removed" };
   });
 }
@@ -278,7 +271,7 @@ export async function saveMasterRecord(slug: string, table: MasterTable, id: str
 
     if (id) {
       const { error } = await ctx.supabase.from(table).update(values).eq("id", id).eq("project_id", ctx.project.id);
-      if (error) return { ok: false, error: friendly(error.message) };
+      if (error) return { ok: false, error: dbError(error) };
       return { ok: true, message: "Saved" };
     }
 
@@ -293,7 +286,7 @@ export async function saveMasterRecord(slug: string, table: MasterTable, id: str
       values.position = (last?.position ?? 0) + 1;
     }
     const { error } = await ctx.supabase.from(table).insert({ project_id: ctx.project.id, ...values });
-    if (error) return { ok: false, error: friendly(error.message) };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Added" };
   });
 }
@@ -303,7 +296,7 @@ export async function setMasterActive(slug: string, table: MasterTable, id: stri
     const ctx = await authorizeProject(slug, { admin: true });
     if (!Object.hasOwn(MASTER_TABLES, table) || !MASTER_TABLES[table].fields.some((f) => f.name === "is_active")) return { ok: false, error: "Not supported" };
     const { error } = await ctx.supabase.from(table).update({ is_active: active }).eq("id", id).eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: friendly(error.message) };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: active ? "Activated" : "Deactivated" };
   });
 }
@@ -317,7 +310,7 @@ export async function deleteMasterRecord(slug: string, table: MasterTable, id: s
       if ((count ?? 0) <= 1) return { ok: false, error: "A pipeline needs at least one stage." };
     }
     const { error } = await ctx.supabase.from(table).delete().eq("id", id).eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: friendly(error.message) };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Deleted" };
   });
 }
@@ -330,7 +323,7 @@ export async function moveStage(slug: string, stageId: string, direction: "up" |
       .select("id, position")
       .eq("project_id", ctx.project.id)
       .order("position");
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
 
     const list = stages ?? [];
     const i = list.findIndex((s) => s.id === stageId);
@@ -346,7 +339,7 @@ export async function moveStage(slug: string, stageId: string, direction: "up" |
     );
     const results = await Promise.all(updates.filter(Boolean));
     const failed = results.find((r) => r?.error);
-    if (failed?.error) return { ok: false, error: failed.error.message };
+    if (failed?.error) return { ok: false, error: dbError(failed.error) };
     return { ok: true };
   });
 }
@@ -358,7 +351,7 @@ export async function rotateApiKey(slug: string) {
       .from("project_secrets")
       .update({ api_key: randomBytes(24).toString("hex") })
       .eq("project_id", ctx.project.id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "API key rotated — update your integrations" };
   });
 }

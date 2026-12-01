@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { dbError } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const CORS = {
@@ -99,7 +100,7 @@ export async function POST(request: NextRequest) {
     p_notes: pick(body, "notes", "message", "comments", "enquiry", "your-message", "description"),
   });
 
-  if (error) return json({ error: error.message }, 400);
+  if (error) return json({ error: dbError(error) }, error.code === "P0001" ? 400 : 500);
   const result = data as { id: string; repeat: boolean };
   return json({ id: result.id, repeat: result.repeat }, 201);
 }

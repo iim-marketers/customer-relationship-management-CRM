@@ -3,12 +3,14 @@ import { PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DayStrip } from "@/components/crm/day-strip";
+import { NavTransitionProvider } from "@/components/crm/nav-transition";
 import { TaskDialog } from "@/components/crm/dialogs/task-dialog";
 import { PageHeader } from "@/components/crm/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { addDaysYmd, dayBounds, fmt, isYmd, weekStart, ymdInTz } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
+import { findStage, stageSlug } from "@/lib/utils";
 import { TodoBoard, type TodoItem } from "./todo-board";
 
 export const metadata: Metadata = { title: "To-Do" };
@@ -117,6 +119,9 @@ async function Todo({ params, searchParams }: Props) {
   for (const r of (weekLeads.data ?? []) as { follow_up_at: string }[]) marked.add(ymdInTz(new Date(r.follow_up_at), tz));
   for (const r of (weekTasks.data ?? []) as { due_at: string }[]) marked.add(ymdInTz(new Date(r.due_at), tz));
 
+  const filterStage = ["all", "mine", "tasks"].includes(sp.filter ?? "all") ? undefined : findStage(lookups.stages, sp.filter);
+  const filter = filterStage ? stageSlug(filterStage.name) : (sp.filter ?? "all");
+
   const open = [...overdue, ...scheduled].filter((i) => !i.done).length;
   const cl = clientLookups(lookups);
 
@@ -141,17 +146,19 @@ async function Todo({ params, searchParams }: Props) {
           />
         }
       />
-      <DayStrip selected={selected} today={today} marked={[...marked]} />
-      <TodoBoard
-        slug={slug}
-        tz={tz}
-        userId={user.id}
-        stages={lookups.stages}
-        overdue={overdue}
-        scheduled={scheduled}
-        dayLabel={selected === today ? "Today" : fmt.longDay(selected)}
-        filter={sp.filter ?? "all"}
-      />
+      <NavTransitionProvider>
+        <DayStrip selected={selected} today={today} marked={[...marked]} />
+        <TodoBoard
+          slug={slug}
+          tz={tz}
+          userId={user.id}
+          stages={lookups.stages}
+          overdue={overdue}
+          scheduled={scheduled}
+          dayLabel={selected === today ? "Today" : fmt.longDay(selected)}
+          filter={filter}
+        />
+      </NavTransitionProvider>
     </>
   );
 }

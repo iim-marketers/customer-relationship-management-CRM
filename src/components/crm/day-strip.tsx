@@ -2,7 +2,8 @@
 
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { useOptimistic } from "react";
+import { useNavTransition } from "@/components/crm/nav-transition";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,11 +12,12 @@ import { cn } from "@/lib/utils";
 
 const DOW = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
-export function DayStrip({ selected, today, marked = [] }: { selected: string; today: string; marked?: string[] }) {
+export function DayStrip({ selected: current, today, marked = [] }: { selected: string; today: string; marked?: string[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [pending, start] = useTransition();
+  const [pending, start] = useNavTransition();
+  const [selected, setSelected] = useOptimistic(current);
   const monday = weekStart(selected);
   const days = Array.from({ length: 7 }, (_, i) => addDaysYmd(monday, i));
 
@@ -23,7 +25,10 @@ export function DayStrip({ selected, today, marked = [] }: { selected: string; t
     const next = new URLSearchParams(params);
     if (ymd === today) next.delete("date");
     else next.set("date", ymd);
-    start(() => router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false }));
+    start(() => {
+      setSelected(ymd);
+      router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
+    });
   };
 
   return (

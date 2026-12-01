@@ -1,5 +1,6 @@
 "use server";
 
+import { authError } from "@/lib/errors";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -171,7 +172,7 @@ async function resetPassword(prev: ForgotState, formData: FormData): Promise<For
   }
 
   const { error } = await admin.auth.admin.updateUserById(user.id, { password: parsed.data.password });
-  if (error) return fail({ error: error.message });
+  if (error) return fail({ error: authError(error) });
   await admin.from("password_reset_codes").update({ used_at: new Date().toISOString() }).eq("user_id", user.id).is("used_at", null);
 
   const supabase = await createClient();

@@ -210,13 +210,13 @@ async function ContactDetail({ params }: { params: Params }) {
         </div>
 
         <div className="flex flex-col gap-4 lg:col-span-2">
-          <Panel title="Appointments" icon={CalendarCheckIcon} action={<span className="text-sm text-muted-foreground">{appointments.length}</span>}>
+          <Panel title="Appointments" icon={CalendarCheckIcon} bodyClassName={appointments.length ? "p-0" : undefined} action={<span className="text-sm text-muted-foreground">{appointments.length}</span>}>
             {appointments.length === 0 ? (
               <EmptyState className="py-5">No appointments yet.</EmptyState>
             ) : (
               <ul className="divide-y">
                 {appointments.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <li key={a.id} className="flex items-center justify-between gap-3 px-5 py-3">
                     <div className="min-w-0">
                       <div className="text-sm font-medium">{fmt.dateTime(a.scheduled_at, ctx.tz)}</div>
                       <div className="truncate text-xs text-muted-foreground">
@@ -232,13 +232,13 @@ async function ContactDetail({ params }: { params: Params }) {
             )}
           </Panel>
 
-          <Panel title="Call history" icon={PhoneCallIcon} action={<span className="text-sm text-muted-foreground">{calls.length}</span>}>
+          <Panel title="Call history" icon={PhoneCallIcon} bodyClassName={calls.length ? "p-0" : undefined} action={<span className="text-sm text-muted-foreground">{calls.length}</span>}>
             {calls.length === 0 ? (
               <EmptyState className="py-5">No calls logged for this number.</EmptyState>
             ) : (
               <ul className="divide-y">
                 {calls.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-3">
                     <div className="min-w-0">
                       <div className="text-sm font-medium">
                         {fmt.dateTime(c.called_at, ctx.tz)} <span className="font-normal text-muted-foreground capitalize">· {c.direction}</span>

@@ -26,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fmt, resolveRange } from "@/lib/dates";
 import { getLookups, getProjectContext } from "@/lib/project";
 import type { Appointment, Lead } from "@/lib/types";
-import { cn, percent } from "@/lib/utils";
+import { cn, percent, stageSlug } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -34,6 +34,8 @@ type Props = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ range?: string }>;
 };
+
+const LIST_LIMIT = 3;
 
 export default function DashboardPage(props: Props) {
   return (
@@ -81,7 +83,7 @@ async function Dashboard({ params, searchParams }: Props) {
       .eq("project_id", pid)
       .gt("enquiry_count", 1)
       .order("last_enquiry_at", { ascending: false })
-      .limit(5),
+      .limit(LIST_LIMIT),
     supabase
       .from("leads")
       .select("id, name, notes, stage_id, source_id, service_id, follow_up_at")
@@ -89,7 +91,7 @@ async function Dashboard({ params, searchParams }: Props) {
       .is("contact_id", null)
       .not("follow_up_at", "is", null)
       .order("follow_up_at", { ascending: true })
-      .limit(6),
+      .limit(LIST_LIMIT),
     supabase
       .from("appointments")
       .select(
@@ -99,13 +101,13 @@ async function Dashboard({ params, searchParams }: Props) {
       .in("status", ["scheduled", "confirmed", "rescheduled"])
       .gte("scheduled_at", now.toISOString())
       .order("scheduled_at", { ascending: true })
-      .limit(5),
+      .limit(LIST_LIMIT),
     supabase
       .from("leads")
       .select("id, name, phone, stage_id, source_id, created_at")
       .eq("project_id", pid)
       .order("created_at", { ascending: false })
-      .limit(6),
+      .limit(LIST_LIMIT),
   ]);
 
   const s = (stats.data ?? {
@@ -135,7 +137,7 @@ async function Dashboard({ params, searchParams }: Props) {
     </Link>
   );
   const rowClass =
-    "flex items-center gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-muted/60";
+    "flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/60";
   const emptyClass = "border-0 bg-transparent py-10";
 
   return (
@@ -208,7 +210,7 @@ async function Dashboard({ params, searchParams }: Props) {
             {s.stages.map((st) => (
               <Link
                 key={st.id}
-                href={`${base}/leads?stage=${st.id}${rangeQs}`}
+                href={`${base}/leads?stage=${stageSlug(st.name)}${rangeQs}`}
                 className="group rounded-lg border bg-background/50 p-4 transition-colors hover:border-primary/40 hover:bg-muted/40"
               >
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -237,7 +239,7 @@ async function Dashboard({ params, searchParams }: Props) {
           <Panel
             title="Follow-up Queue"
             icon={ListChecksIcon}
-            bodyClassName="p-2"
+            bodyClassName="p-0"
             action={viewAll(`${base}/todo`, "Open To-Do")}
           >
             {(followUps.data ?? []).length === 0 ? (
@@ -298,7 +300,7 @@ async function Dashboard({ params, searchParams }: Props) {
           <Panel
             title="Upcoming Appointments"
             icon={CalendarCheckIcon}
-            bodyClassName="p-2"
+            bodyClassName="p-0"
             action={viewAll(`${base}/appointments`, "Calendar")}
           >
             {(upcoming.data ?? []).length === 0 ? (
@@ -349,7 +351,7 @@ async function Dashboard({ params, searchParams }: Props) {
           <Panel
             title="Newest Leads"
             icon={SparklesIcon}
-            bodyClassName="p-2"
+            bodyClassName="p-0"
             action={viewAll(`${base}/leads?view=list`, "View all")}
           >
             {(recent.data ?? []).length === 0 ? (
@@ -388,7 +390,7 @@ async function Dashboard({ params, searchParams }: Props) {
           <Panel
             title="Recent Repeat Enquiries"
             icon={RefreshCwIcon}
-            bodyClassName="p-2"
+            bodyClassName="p-0"
           >
             {(repeats.data ?? []).length === 0 ? (
               <EmptyState icon={RefreshCwIcon} className={emptyClass}>

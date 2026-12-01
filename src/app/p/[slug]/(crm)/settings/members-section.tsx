@@ -1,9 +1,12 @@
 "use client";
 
 import { PencilIcon, PlusIcon, UserMinusIcon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { SelectField, TextField, toOptions } from "@/components/crm/fields";
+import { SortableHead } from "@/components/crm/sortable-head";
+import { TablePagination } from "@/components/crm/table-pagination";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
+import { useTableState } from "@/components/crm/use-table-state";
 import { SubmitButton } from "@/components/submit-button";
 import {
   AlertDialog,
@@ -220,6 +223,8 @@ function EditMemberDialog({
   );
 }
 
+const ROLE_ORDER: MemberRole[] = ["owner", "admin", "manager", "agent"];
+
 export function MembersSection({
   slug,
   members,
@@ -238,6 +243,19 @@ export function MembersSection({
   const { pending, run } = useAction();
   const branchName = (id: string | null) =>
     id ? (branches.find((b) => b.id === id)?.name ?? "—") : "All branches";
+  const sorters = useMemo(
+    () => ({
+      name: (m: MemberRow) => m.name,
+      email: (m: MemberRow) => m.email,
+      role: (m: MemberRow) => ROLE_ORDER.indexOf(m.role),
+      branch: (m: MemberRow) =>
+        m.branch_id ? (branches.find((b) => b.id === m.branch_id)?.name ?? "") : "All branches",
+      active: (m: MemberRow) => m.is_active,
+    }),
+    [branches],
+  );
+  const view = useTableState(members, { sorters });
+  const sortProps = { sort: view.sort, onSort: view.onSort };
 
   return (
     <div className="space-y-3">
@@ -252,20 +270,20 @@ export function MembersSection({
         </div>
         {isAdmin && <AddMemberDialog slug={slug} branches={branches} />}
       </div>
-      <div className="overflow-x-auto rounded-xl border">
+      <div className="overflow-hidden rounded-xl border">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Branch</TableHead>
-              <TableHead>Active</TableHead>
+              <SortableHead label="Name" sortKey="name" {...sortProps} />
+              <SortableHead label="Email" sortKey="email" {...sortProps} />
+              <SortableHead label="Role" sortKey="role" {...sortProps} />
+              <SortableHead label="Branch" sortKey="branch" {...sortProps} />
+              <SortableHead label="Active" sortKey="active" {...sortProps} />
               {isAdmin && <TableHead className="text-right">Actions</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {members.map((m) => {
+            {view.rows.map((m) => {
               const isSelf = m.user_id === currentUserId;
               const ownerLocked = m.role === "owner" && viewerRole !== "owner";
               return (
@@ -360,6 +378,11 @@ export function MembersSection({
             })}
           </TableBody>
         </Table>
+        <TablePagination
+          {...view.pagination}
+          sizes={[10, 25, 50]}
+          noun="members"
+        />
       </div>
     </div>
   );
