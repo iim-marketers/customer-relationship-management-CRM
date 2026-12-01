@@ -14,6 +14,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LeadFormDialog } from "@/components/crm/dialogs/lead-form-dialog";
 import { LeadImportDialog } from "@/components/crm/dialogs/lead-import-dialog";
+import { NavLink, NavTransitionProvider } from "@/components/crm/nav-transition";
 import {
   ActiveFilters,
   FilterBar,
@@ -40,6 +41,7 @@ import {
 import { parseSort } from "@/lib/sorting";
 import { cn, findStage, stageSlug } from "@/lib/utils";
 import { LeadsKanban } from "./leads-kanban";
+import { LeadsBody, TableSkeleton } from "./leads-loading";
 import { LeadsTable } from "./leads-table";
 
 export const metadata: Metadata = { title: "Leads" };
@@ -62,6 +64,7 @@ type SP = {
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SP> };
 
 const KANBAN_LIMIT = 40;
+const LEADS_PAGE_SIZE = 25;
 const LEAD_SORTS = ["name", "stage", "follow_up", "created"] as const;
 const LEAD_LIST_COLS =
   "id, project_id, name, phone, email, stage_id, source_id, service_id, branch_id, assigned_to, contact_id, notes, follow_up_at, enquiry_count, last_enquiry_at, created_at, updated_at";
@@ -72,12 +75,12 @@ export default function LeadsPage(props: Props) {
       fallback={
         <div className="space-y-4 pt-3">
           <Skeleton className="h-10 w-64" />
-          <Skeleton className="h-20 rounded-lg" />
-          <div className="grid gap-3 md:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-96 rounded-lg" />
+          <div className="flex gap-2">
+            {[24, 24, 28, 28].map((w, i) => (
+              <Skeleton key={i} className="h-7 rounded-full" style={{ width: `${w * 4}px` }} />
             ))}
           </div>
+          <TableSkeleton />
         </div>
       }
     >
@@ -258,7 +261,7 @@ async function Leads({ params, searchParams }: Props) {
       />
     );
   } else {
-    const { page, size, from, to } = pageWindow(sp);
+    const { page, size, from, to } = pageWindow(sp, LEADS_PAGE_SIZE);
     const sort = parseSort(sp, LEAD_SORTS, { key: "created", dir: "desc" });
     let q = leadQuery(
       ctx,
@@ -293,6 +296,7 @@ async function Leads({ params, searchParams }: Props) {
         leads={(data ?? []) as unknown as Lead[]}
         page={page}
         pageSize={size}
+        defaultPageSize={LEADS_PAGE_SIZE}
         total={total}
         pathname={`/p/${slug}/leads`}
         searchParams={sp}
@@ -348,7 +352,7 @@ async function Leads({ params, searchParams }: Props) {
   ];
 
   return (
-    <>
+    <NavTransitionProvider>
       <PageHeader
         title="Pipeline"
         // description={`${total.toLocaleString("en-IN")} ${range.key === "all" ? "" : `${range.label.toLowerCase()} · `}leads`}
@@ -388,7 +392,7 @@ async function Leads({ params, searchParams }: Props) {
         className="-mx-3 mb-3 flex gap-2 overflow-x-auto px-3 sm:-mx-4 sm:px-4 lg:-mx-6 lg:px-6"
       >
         {quick.map((c) => (
-          <Link
+          <NavLink
             key={c.value}
             href={c.href}
             scroll={false}
@@ -413,7 +417,7 @@ async function Leads({ params, searchParams }: Props) {
             >
               {c.n.toLocaleString("en-IN")}
             </span>
-          </Link>
+          </NavLink>
         ))}
         <ActiveFilters
           filters={filterDefs}
@@ -422,8 +426,8 @@ async function Leads({ params, searchParams }: Props) {
           className="ml-auto pl-2"
         />
       </nav>
-      {body}
-    </>
+      <LeadsBody view={view}>{body}</LeadsBody>
+    </NavTransitionProvider>
   );
 }
 

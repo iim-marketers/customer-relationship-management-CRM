@@ -39,7 +39,7 @@ type PaginationLinkProps = {
   disabled?: boolean
   href?: React.ComponentProps<typeof Link>["href"]
   scroll?: boolean
-  onClick?: () => void
+  onClick?: React.MouseEventHandler<HTMLElement>
   className?: string
   children?: React.ReactNode
   "aria-label"?: string

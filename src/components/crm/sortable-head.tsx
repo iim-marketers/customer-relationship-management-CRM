@@ -1,5 +1,5 @@
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react";
-import Link from "next/link";
+import { NavLink } from "@/components/crm/nav-transition";
 import { TableHead } from "@/components/ui/table";
 import { nextSort, type SortDir, type SortState, sortHref } from "@/lib/sorting";
 import { cn } from "@/lib/utils";
@@ -45,9 +45,9 @@ export function SortableHead({ label, sortKey, sort, firstDir = "asc", align = "
           {content}
         </button>
       ) : (
-        <Link href={sortHref(mode.pathname, mode.searchParams, next)} scroll={false} className={inner} title={title}>
+        <NavLink href={sortHref(mode.pathname, mode.searchParams, next)} scroll={false} className={inner} title={title}>
           {content}
-        </Link>
+        </NavLink>
       )}
     </TableHead>
   );

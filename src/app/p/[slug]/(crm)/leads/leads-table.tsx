@@ -3,6 +3,7 @@
 import { RepeatIcon, SearchXIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useNavTransition } from "@/components/crm/nav-transition";
 import { EmptyState } from "@/components/crm/panel";
 import { SortableHead } from "@/components/crm/sortable-head";
 import { TablePagination } from "@/components/crm/table-pagination";
@@ -21,6 +22,7 @@ import type { Lead } from "@/lib/types";
 import { LeadActionsMenu } from "./lead-actions-menu";
 import { LeadStageMenu } from "./lead-stage-menu";
 import { activityState, FollowUpChip, MemberAvatar, TintChip } from "./lead-ui";
+import { SkeletonRows, TableSkeleton } from "./leads-loading";
 
 export function LeadsTable({
   slug,
@@ -29,6 +31,7 @@ export function LeadsTable({
   leads,
   page,
   pageSize,
+  defaultPageSize,
   total,
   pathname,
   searchParams,
@@ -43,6 +46,7 @@ export function LeadsTable({
   leads: Lead[];
   page: number;
   pageSize: number;
+  defaultPageSize: number;
   total: number;
   pathname: string;
   searchParams: Record<string, string | undefined>;
@@ -52,6 +56,8 @@ export function LeadsTable({
   todayEndIso: string;
 }) {
   const router = useRouter();
+  const [pending] = useNavTransition();
+  if (pending && leads.length === 0) return <TableSkeleton />;
   if (leads.length === 0)
     return (
       <EmptyState icon={SearchXIcon} className="py-16">
@@ -65,7 +71,7 @@ export function LeadsTable({
   const sortProps = { sort, pathname, searchParams };
 
   return (
-    <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
+    <div aria-busy={pending || undefined} className="overflow-hidden rounded-lg border bg-card shadow-xs">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50 text-xs hover:bg-muted/50 [&>th]:h-9 [&>th]:font-medium [&>th]:text-muted-foreground">
@@ -98,7 +104,7 @@ export function LeadsTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {leads.map((l) => {
+          {pending ? <SkeletonRows /> : leads.map((l) => {
             const href = `/p/${slug}/leads/${l.id}`;
             const source = lookups.sources.find((s) => s.id === l.source_id);
             const member = lookups.members.find((m) => m.id === l.assigned_to);
@@ -201,14 +207,17 @@ export function LeadsTable({
           })}
         </TableBody>
       </Table>
-      <TablePagination
-        pathname={pathname}
-        searchParams={searchParams}
-        page={page}
-        size={pageSize}
-        total={total}
-        noun="leads"
-      />
+      {!pending && (
+        <TablePagination
+          pathname={pathname}
+          searchParams={searchParams}
+          page={page}
+          size={pageSize}
+          defaultSize={defaultPageSize}
+          total={total}
+          noun="leads"
+        />
+      )}
     </div>
   );
 }
