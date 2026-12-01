@@ -6,13 +6,25 @@ import { useOptimistic } from "react";
 import { useNavTransition } from "@/components/crm/nav-transition";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { addDaysYmd, weekStart } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 const DOW = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
-export function DayStrip({ selected: current, today, marked = [] }: { selected: string; today: string; marked?: string[] }) {
+export function DayStrip({
+  selected: current,
+  today,
+  marked = [],
+}: {
+  selected: string;
+  today: string;
+  marked?: string[];
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -27,13 +39,22 @@ export function DayStrip({ selected: current, today, marked = [] }: { selected: 
     else next.set("date", ymd);
     start(() => {
       setSelected(ymd);
-      router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
+      router.replace(`${pathname}${next.size ? `?${next}` : ""}`, {
+        scroll: false,
+      });
     });
   };
 
   return (
-    <div className={cn("mb-4 flex items-center gap-2", pending && "opacity-70")}>
-      <Button variant="outline" size="icon" onClick={() => go(addDaysYmd(selected, -7))} aria-label="Previous week">
+    <div
+      className={cn("mb-4 flex items-center gap-2", pending && "opacity-70")}
+    >
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={() => go(addDaysYmd(selected, -7))}
+        aria-label="Previous week"
+      >
         <ChevronLeftIcon />
       </Button>
       <div className="grid flex-1 grid-cols-7 gap-1.5 sm:gap-2">
@@ -45,23 +66,45 @@ export function DayStrip({ selected: current, today, marked = [] }: { selected: 
               onClick={() => go(d)}
               className={cn(
                 "flex flex-col items-center rounded-xl border bg-card py-2 transition hover:border-primary/50",
-                active && "border-primary bg-primary text-primary-foreground hover:border-primary",
+                active &&
+                  "border-primary bg-primary text-primary-foreground hover:border-primary",
               )}
             >
-              <span className={cn("text-[10px] font-semibold tracking-wider", !active && "text-muted-foreground")}>{DOW[i]}</span>
-              <span className="text-lg leading-tight font-bold sm:text-xl">{Number(d.slice(8))}</span>
               <span
                 className={cn(
-                  "mt-0.5 size-1.5 rounded-full",
-                  marked.includes(d) ? (active ? "bg-primary-foreground" : "bg-warning") : "bg-transparent",
-                  d === today && !marked.includes(d) && !active && "bg-muted-foreground/40",
+                  "text-[10px] font-semibold tracking-wider",
+                  !active && "text-muted-foreground",
+                )}
+              >
+                {DOW[i]}
+              </span>
+              <span className="text-lg leading-tight font-bold sm:text-xl">
+                {Number(d.slice(8))}
+              </span>
+              <span
+                className={cn(
+                  "mt-0.5 ml-0.5 size-1.5 rounded-full",
+                  marked.includes(d)
+                    ? active
+                      ? "bg-primary-foreground"
+                      : "bg-warning"
+                    : "bg-transparent",
+                  d === today &&
+                    !marked.includes(d) &&
+                    !active &&
+                    "bg-muted-foreground/40",
                 )}
               />
             </button>
           );
         })}
       </div>
-      <Button variant="outline" size="icon" onClick={() => go(addDaysYmd(selected, 7))} aria-label="Next week">
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={() => go(addDaysYmd(selected, 7))}
+        aria-label="Next week"
+      >
         <ChevronRightIcon />
       </Button>
       <Popover>

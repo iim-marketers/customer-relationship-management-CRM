@@ -20,6 +20,7 @@ import {
 import { StageBadge } from "@/components/crm/badges";
 import { useNavTransition } from "@/components/crm/nav-transition";
 import { EmptyState } from "@/components/crm/panel";
+import { TablePagination } from "@/components/crm/table-pagination";
 import { useAction } from "@/components/crm/use-action";
 import { useFitCount } from "@/components/crm/use-fit-count";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { addDaysYmd, timeLabel, toZonedInput } from "@/lib/dates";
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from "@/lib/pagination";
 import type { Stage } from "@/lib/types";
 import { cn, stageSlug } from "@/lib/utils";
 
@@ -176,6 +178,7 @@ export function TodoBoard({
           {visibleOverdue.length > 0 && (
             <Section title="Overdue" count={visibleOverdue.length} danger>
               <TodoTable
+                key={`${dayLabel}-${filter}`}
                 items={visibleOverdue}
                 slug={slug}
                 tz={tz}
@@ -191,6 +194,7 @@ export function TodoBoard({
               </EmptyState>
             ) : (
               <TodoTable
+                key={`${dayLabel}-${filter}`}
                 items={visibleScheduled}
                 slug={slug}
                 tz={tz}
@@ -250,10 +254,11 @@ export function TodoSkeleton() {
   );
 }
 
-function TableCard({ children }: { children: React.ReactNode }) {
+function TableCard({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
   return (
     <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
       <Table className="min-w-xl table-fixed">{children}</Table>
+      {footer}
     </div>
   );
 }
@@ -308,6 +313,7 @@ function Section({
   );
 }
 
+
 function TodoTable({
   items,
   slug,
@@ -319,11 +325,33 @@ function TodoTable({
   tz: string;
   stages: Stage[];
 }) {
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const current = Math.min(page, pages);
+  const visible = items.slice((current - 1) * size, current * size);
+
   return (
-    <TableCard>
+    <TableCard
+      footer={
+        items.length > PAGE_SIZES[0] && (
+          <TablePagination
+            page={current}
+            size={size}
+            total={items.length}
+            noun="items"
+            onPageChange={setPage}
+            onSizeChange={(s) => {
+              setSize(s);
+              setPage(1);
+            }}
+          />
+        )
+      }
+    >
       <TodoTableHeader />
       <TableBody>
-        {items.map((i) => (
+        {visible.map((i) => (
           <TodoRow
             key={`${i.kind}-${i.id}`}
             item={i}
