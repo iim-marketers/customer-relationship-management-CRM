@@ -94,7 +94,6 @@ async function Appointments({ params, searchParams }: Props) {
       service: find(lookups.services, a.service_id),
       branch: find(lookups.branches, a.branch_id),
       assignee: a.assigned_to ? lookups.memberName(a.assigned_to) || null : null,
-      notes: a.notes,
       status: a.status,
     };
   });

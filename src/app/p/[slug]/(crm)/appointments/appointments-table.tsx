@@ -33,7 +33,6 @@ export type AppointmentRow = {
   service: string | null;
   branch: string | null;
   assignee: string | null;
-  notes: string | null;
   status: AppointmentStatus;
 };
 
@@ -157,14 +156,6 @@ function AppointmentTableRow({
         <div className="truncate text-xs text-muted-foreground tabular-nums">
           {a.phone || "No contact info"}
         </div>
-        {/* {a.notes && (
-          <div
-            title={a.notes}
-            className="truncate text-xs text-muted-foreground/80"
-          >
-            {a.notes}
-          </div>
-        )} */}
       </TableCell>
       <TableCell className="truncate">{a.service ?? <Dash />}</TableCell>
       <TableCell className="hidden truncate text-muted-foreground lg:table-cell">
