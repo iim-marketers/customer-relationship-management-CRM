@@ -43,7 +43,19 @@ export function TintChip({ id, children, className }: { id: string; children: Re
   );
 }
 
-export function FollowUpChip({ lead, state, tz, className }: { lead: Lead; state: ActivityState; tz: string; className?: string }) {
+export function FollowUpChip({
+  lead,
+  state,
+  tz,
+  className,
+  hideNoneIcon,
+}: {
+  lead: Lead;
+  state: ActivityState;
+  tz: string;
+  className?: string;
+  hideNoneIcon?: boolean;
+}) {
   const a = ACTIVITY[state];
   const short = (iso: string) => formatInTz(iso, tz, { day: "numeric", month: "short" });
   const text =
@@ -58,7 +70,7 @@ export function FollowUpChip({ lead, state, tz, className }: { lead: Lead; state
     <Tooltip>
       <TooltipTrigger asChild>
         <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap", a.chip, className)}>
-          <a.icon className="size-3" />
+          {!(hideNoneIcon && state === "none") && <a.icon className="size-3" />}
           {text}
         </span>
       </TooltipTrigger>

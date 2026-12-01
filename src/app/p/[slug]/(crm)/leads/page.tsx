@@ -131,7 +131,7 @@ async function Leads({ params, searchParams }: Props) {
   const ctx = await getProjectContext(slug);
   const lookups = await getLookups(slug);
   const cl = clientLookups(lookups);
-  const view = sp.view === "list" ? "list" : "kanban";
+  const view = sp.view === "kanban" ? "kanban" : "list";
   const stageId = findStage(lookups.stages, sp.stage)?.id;
   await io();
   const now = new Date();
@@ -456,8 +456,8 @@ function ViewSwitcher({
   qs: (p: Partial<SP>) => string;
 }) {
   const views = [
-    { key: "kanban", label: "Kanban", icon: KanbanSquareIcon },
     { key: "list", label: "List", icon: ListIcon },
+    { key: "kanban", label: "Kanban", icon: KanbanSquareIcon },
   ] as const;
   return (
     <>
@@ -467,7 +467,7 @@ function ViewSwitcher({
           <Link
             key={v.key}
             href={qs({
-              view: v.key === "kanban" ? undefined : v.key,
+              view: v.key === "list" ? undefined : v.key,
               page: undefined,
             })}
             aria-label={`${v.label} view`}

@@ -223,7 +223,7 @@ export function LeadsKanban({
               )}
               {count > limit && (
                 <Link
-                  href={`/p/${slug}/leads?view=list&stage=${stageSlug(stage.name)}`}
+                  href={`/p/${slug}/leads?stage=${stageSlug(stage.name)}`}
                   className="rounded-md py-2 text-center text-xs font-medium text-info hover:bg-background"
                 >
                   View all {count} in list
