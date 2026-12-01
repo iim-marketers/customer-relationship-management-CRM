@@ -274,7 +274,6 @@ function LeadCard({
       }}
       onDragEnd={() => setDragging(false)}
       onClick={(e) => {
-        // Ignore clicks on controls and on portalled menus/dialogs (React bubbles those through the card).
         if (!e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest("a,button")) return;
         router.push(href);
       }}
