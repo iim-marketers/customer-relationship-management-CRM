@@ -98,6 +98,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
       slug={slug}
       projectId={ctx.project.id}
       lookups={clientLookups(lookups)}
+      tz={ctx.tz}
       defaultWhen={toZonedInput(now, ctx.tz)}
       trigger={
         <Button>

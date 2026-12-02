@@ -335,6 +335,12 @@ export async function createAppointment(slug: string, formData: FormData) {
     if (leadId) {
       await logActivity(ctx, leadId, "appointment", `Appointment booked for ${formData.get("scheduled_at")?.toString().replace("T", " ")}`);
       await moveLeadToStageLike(ctx, leadId, "appointment");
+      await ctx.supabase
+        .from("leads")
+        .update({ follow_up_at: null })
+        .eq("id", leadId)
+        .eq("project_id", ctx.project.id)
+        .lte("follow_up_at", when);
     }
     return { ok: true, message: "Appointment booked" };
   });
@@ -425,6 +431,16 @@ export async function createCallLog(slug: string, formData: FormData) {
     if (lead) {
       const label = `${status === "answered" ? "Call" : `Call (${status})`} logged`;
       await logActivity(ctx, lead.id, "call", remarks ? `${label}: ${remarks}` : label);
+      const nextFollowUp = wallToIso(formData.get("next_follow_up_at"), ctx.tz);
+      if (nextFollowUp) {
+        await ctx.supabase.from("leads").update({ follow_up_at: nextFollowUp }).eq("id", lead.id);
+      } else if (status === "answered") {
+        await ctx.supabase
+          .from("leads")
+          .update({ follow_up_at: null })
+          .eq("id", lead.id)
+          .lte("follow_up_at", new Date().toISOString());
+      }
     }
     return { ok: true, message: "Call logged" };
   });

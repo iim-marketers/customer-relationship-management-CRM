@@ -36,12 +36,14 @@ export function CallLogDialog({
   slug,
   projectId,
   lookups,
+  tz,
   defaultWhen,
   trigger,
 }: {
   slug: string;
   projectId: string;
   lookups: ClientLookups;
+  tz: string;
   defaultWhen: string;
   trigger: React.ReactNode;
 }) {
@@ -171,6 +173,17 @@ export function CallLogDialog({
               setRecording(next);
             }}
           />
+          <Field label="Next follow-up" className="sm:col-span-2">
+            <DateTimePicker
+              name="next_follow_up_at"
+              tz={tz}
+              placeholder="No follow-up"
+            />
+            <p className="text-xs text-muted-foreground">
+              Updates the matching lead. Leave empty after an answered call to
+              clear an overdue follow-up.
+            </p>
+          </Field>
           <TextAreaField
             label="Remarks"
             name="remarks"
