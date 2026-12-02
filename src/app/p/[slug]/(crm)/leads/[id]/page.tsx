@@ -34,6 +34,7 @@ import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
 import { recordingLinks } from "@/lib/recordings";
 import type { Activity, Appointment, CallLog, Lead, Task } from "@/lib/types";
 import { cn, initials } from "@/lib/utils";
+import { LeadStageMenu } from "../lead-stage-menu";
 import {
   ContactLink,
   ConvertButton,
@@ -214,6 +215,9 @@ async function LeadDetail({ params }: Props) {
   visits.push({ stageId: lead.stage_id, from: since, to: null });
 
   const currentIndex = lookups.stages.findIndex((s) => s.id === lead.stage_id);
+  const visited = new Set(visits.map((v) => v.stageId));
+  const viewable = (i: number) =>
+    i <= currentIndex || visited.has(lookups.stages[i].id);
   const nowIso = now.toISOString();
 
   const history = [
@@ -321,11 +325,14 @@ async function LeadDetail({ params }: Props) {
                   <TabsTrigger
                     key={s.id}
                     value={s.id}
-                    disabled={i > currentIndex}
+                    disabled={!viewable(i)}
                     className="flex-1 gap-1.5 px-3 py-1.5 font-normal data-active:font-medium"
                   >
                     {i < currentIndex && (
                       <CheckIcon className="size-3.5 text-primary" />
+                    )}
+                    {i > currentIndex && viewable(i) && (
+                      <CheckIcon className="size-3.5 text-muted-foreground" />
                     )}
                     {i === currentIndex && (
                       <span className="size-1.5 rounded-full bg-primary" />
@@ -336,7 +343,7 @@ async function LeadDetail({ params }: Props) {
               </CenteredTabsList>
             </div>
 
-            {lookups.stages.slice(0, currentIndex + 1).map((s) => {
+            {lookups.stages.filter((_, i) => viewable(i)).map((s) => {
               const isCurrent = s.id === lead.stage_id;
               const stageVisits = visits
                 .filter((v) => v.stageId === s.id)
@@ -395,6 +402,17 @@ async function LeadDetail({ params }: Props) {
         <aside className="order-first flex min-w-0 flex-col gap-4 xl:order-none">
           <Panel title="Details">
             <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-3 text-sm">
+              <div className="contents">
+                <dt className="text-muted-foreground">Status</dt>
+                <dd className="min-w-0">
+                  <LeadStageMenu
+                    slug={slug}
+                    tz={tz}
+                    lead={lead}
+                    stages={lookups.stages}
+                  />
+                </dd>
+              </div>
               {fields.map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="text-muted-foreground">{k}</dt>

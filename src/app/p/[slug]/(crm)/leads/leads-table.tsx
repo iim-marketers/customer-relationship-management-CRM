@@ -155,8 +155,8 @@ export function LeadsTable({
                 <TableCell>
                   <LeadStageMenu
                     slug={slug}
-                    leadId={l.id}
-                    stageId={l.stage_id}
+                    tz={tz}
+                    lead={l}
                     stages={lookups.stages}
                   />
                 </TableCell>

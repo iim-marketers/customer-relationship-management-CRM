@@ -169,13 +169,24 @@ export async function updateLead(slug: string, leadId: string, formData: FormDat
     const ctx = await authorizeProject(slug);
     const name = str(formData.get("name"));
     if (!name) return { ok: false, error: "Name is required" };
+    const { data: current } = await ctx.supabase
+      .from("leads")
+      .select("contact_id")
+      .eq("id", leadId)
+      .eq("project_id", ctx.project.id)
+      .maybeSingle();
+    if (!current) return { ok: false, error: "This lead no longer exists. Refresh the page." };
+    const { stages } = await getLookups(slug);
+    const requested = stages.find((s) => s.id === idOrNull(formData.get("stage_id")));
+    const convert = !current.contact_id && requested?.kind === "won";
+    const stageId = current.contact_id || convert ? undefined : requested?.id;
     const { error } = await ctx.supabase
       .from("leads")
       .update({
         name,
         phone: str(formData.get("phone")),
         email: str(formData.get("email")),
-        stage_id: idOrNull(formData.get("stage_id")) ?? undefined,
+        stage_id: stageId,
         source_id: idOrNull(formData.get("source_id")),
         service_id: idOrNull(formData.get("service_id")),
         branch_id: idOrNull(formData.get("branch_id")),
@@ -186,16 +197,55 @@ export async function updateLead(slug: string, leadId: string, formData: FormDat
       .eq("id", leadId)
       .eq("project_id", ctx.project.id);
     if (error) return { ok: false, error: dbError(error) };
+    if (convert) {
+      const { error: e2 } = await ctx.supabase.rpc("convert_lead", { p_lead: leadId });
+      if (e2) return { ok: false, error: dbError(e2) };
+      await ctx.supabase.from("leads").update({ stage_id: requested.id }).eq("id", leadId);
+      return { ok: true, message: `Lead updated and converted to ${ctx.project.contact_label.toLowerCase()}` };
+    }
     return { ok: true, message: "Lead updated" };
   });
 }
 
-export async function moveLeadStage(slug: string, leadId: string, stageId: string) {
+const ACTIVE_APPOINTMENT: AppointmentStatus[] = ["scheduled", "confirmed", "rescheduled"];
+
+export async function getUpcomingAppointment(slug: string, leadId: string): Promise<string | null> {
+  try {
+    const ctx = await authorizeProject(slug);
+    const { data } = await ctx.supabase
+      .from("appointments")
+      .select("scheduled_at")
+      .eq("project_id", ctx.project.id)
+      .eq("lead_id", leadId)
+      .in("status", ACTIVE_APPOINTMENT)
+      .gte("scheduled_at", new Date().toISOString())
+      .order("scheduled_at")
+      .limit(1)
+      .maybeSingle();
+    return data?.scheduled_at ?? null;
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
+}
+
+export type StageMoveOptions = { followUp?: string | null; cancelAppointments?: boolean };
+
+export async function moveLeadStage(slug: string, leadId: string, stageId: string, { followUp, cancelAppointments }: StageMoveOptions = {}) {
   return run(async () => {
     const ctx = await authorizeProject(slug);
     const { stages } = await getLookups(slug);
     const stage = stages.find((s) => s.id === stageId);
     if (!stage) return { ok: false, error: "Unknown stage" };
+
+    const { data: lead } = await ctx.supabase
+      .from("leads")
+      .select("contact_id")
+      .eq("id", leadId)
+      .eq("project_id", ctx.project.id)
+      .maybeSingle();
+    if (!lead) return { ok: false, error: "This lead no longer exists. Refresh the page." };
+    if (lead.contact_id) return { ok: false, error: "Converted leads can't change status" };
 
     if (stage.kind === "won") {
       const { error } = await ctx.supabase.rpc("convert_lead", { p_lead: leadId });
@@ -205,12 +255,36 @@ export async function moveLeadStage(slug: string, leadId: string, stageId: strin
       return { ok: true, message: `Converted to ${ctx.project.contact_label.toLowerCase()}` };
     }
 
+    let followUpAt: string | null | undefined;
+    if (stage.kind === "lost") followUpAt = null;
+    else if (followUp === null) followUpAt = null;
+    else if (followUp !== undefined) {
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(followUp)) return { ok: false, error: "Invalid follow-up date" };
+      followUpAt = zonedToUtc(followUp, ctx.tz).toISOString();
+    }
+
     const { error } = await ctx.supabase
       .from("leads")
-      .update({ stage_id: stageId, ...(stage.kind === "lost" ? { follow_up_at: null } : {}) })
+      .update({ stage_id: stageId, ...(followUpAt !== undefined ? { follow_up_at: followUpAt } : {}) })
       .eq("id", leadId)
       .eq("project_id", ctx.project.id);
     if (error) return { ok: false, error: dbError(error) };
+
+    if (cancelAppointments) {
+      const { data: cancelled, error: e2 } = await ctx.supabase
+        .from("appointments")
+        .update({ status: "cancelled" })
+        .eq("project_id", ctx.project.id)
+        .eq("lead_id", leadId)
+        .in("status", ACTIVE_APPOINTMENT)
+        .gte("scheduled_at", new Date().toISOString())
+        .select("id");
+      if (e2) return { ok: false, error: dbError(e2) };
+      if (cancelled.length) {
+        await logActivity(ctx, leadId, "appointment", cancelled.length === 1 ? "Appointment marked cancelled" : `${cancelled.length} appointments marked cancelled`);
+        return { ok: true, message: `Moved to ${stage.name}, appointment cancelled` };
+      }
+    }
     return { ok: true, message: `Moved to ${stage.name}` };
   });
 }

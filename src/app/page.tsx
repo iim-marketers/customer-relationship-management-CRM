@@ -247,7 +247,7 @@ const MOCK_STATS = [
 
 const MOCK_STAGES = [
   { name: "New Lead", color: "#0ea5e9", count: 6 },
-  { name: "Follow-up", color: "#6b8afd", count: 8 },
+  { name: "Attempting Contact", color: "#6b8afd", count: 8 },
   { name: "Contacted", color: "#f97316", count: 6 },
   { name: "Appointment Booked", color: "#14b8a6", count: 5 },
   { name: "No Show", color: "#ef4444", count: 3 },

@@ -193,6 +193,10 @@ export function LeadImportDialog({
     if (!sheet) return { ready, issues };
 
     const stages = new Map(lookups.stages.map((s) => [norm(s.name), s.id]));
+    const attempting = stages.get("attempting contact");
+    if (attempting)
+      for (const alias of ["follow-up", "follow up", "followup"])
+        if (!stages.has(alias)) stages.set(alias, attempting);
     const branches = new Map(lookups.branches.map((b) => [norm(b.name), b.id]));
     const members = new Map<string, string>();
     for (const m of lookups.members) {

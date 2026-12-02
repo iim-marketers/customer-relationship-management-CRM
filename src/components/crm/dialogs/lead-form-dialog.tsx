@@ -104,7 +104,10 @@ export function LeadFormDialog({
           <SelectField
             label="Stage"
             name="stage_id"
-            options={lookups.stages.map((s) => ({
+            options={(lead?.contact_id
+              ? lookups.stages.filter((s) => s.id === lead.stage_id)
+              : lookups.stages
+            ).map((s) => ({
               value: s.id,
               label: s.name,
             }))}
