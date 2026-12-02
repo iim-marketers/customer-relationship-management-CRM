@@ -177,7 +177,9 @@ export function LeadImportDialog({
         );
       }
       setSheet({ fileName: file.name, headers, rows });
-      setMapping(autoMap(headers));
+      const auto = autoMap(headers);
+      if (!lookups.multiBranch) delete auto.branch;
+      setMapping(auto);
       setStep("map");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't read this file.");
@@ -235,8 +237,8 @@ export function LeadImportDialog({
         else warn(`Stage “${stageText}” doesn't exist, used the default stage`);
       }
 
-      let branchId: string | null = null;
-      const branchText = cellText(get("branch"));
+      let branchId: string | null = lookups.soleBranchId;
+      const branchText = lookups.multiBranch ? cellText(get("branch")) : null;
       if (branchText) {
         branchId = branches.get(norm(branchText)) ?? null;
         if (!branchId) warn(`Branch “${branchText}” doesn't exist, left blank`);
@@ -317,6 +319,9 @@ export function LeadImportDialog({
   const warnings = prepared.issues.length - skipped;
   const mappedAny = mapping.name !== undefined || mapping.phone !== undefined;
   const matchedCount = Object.keys(mapping).length;
+  const fields = lookups.multiBranch
+    ? IMPORT_FIELDS
+    : IMPORT_FIELDS.filter((f) => f.key !== "branch");
   const stageName = (id: string | null) =>
     lookups.stages.find((s) => s.id === id)?.name ?? "—";
   const samples = useMemo(
@@ -462,7 +467,7 @@ export function LeadImportDialog({
                   Columns we recognise
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  {IMPORT_FIELDS.map((f) => (
+                  {fields.map((f) => (
                     <span
                       key={f.key}
                       className={cn(
@@ -513,10 +518,10 @@ export function LeadImportDialog({
               <section className="space-y-3">
                 <SectionTitle
                   title="Match columns"
-                  aside={`${matchedCount} of ${IMPORT_FIELDS.length} matched`}
+                  aside={`${matchedCount} of ${fields.length} matched`}
                 />
                 <div className="divide-y overflow-hidden rounded-xl border">
-                  {IMPORT_FIELDS.map((f) => {
+                  {fields.map((f) => {
                     const col = mapping[f.key];
                     const matched = col !== undefined;
                     const sample = matched ? samples[col] : null;
@@ -589,7 +594,8 @@ export function LeadImportDialog({
                   })}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Stage, branch and assignee are matched by name. New sources
+                  {lookups.multiBranch ? "Stage, branch and assignee are" : "Stage and assignee are"}{" "}
+                  matched by name. New sources
                   and services are created automatically. Dates are read as
                   day/month/year; dates without a time are set to{" "}
                   {DEFAULT_FOLLOW_UP_TIME}.

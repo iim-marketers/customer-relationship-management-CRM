@@ -162,12 +162,16 @@ async function Leads({ params, searchParams }: Props) {
       allLabel: "Any follow-up",
       options: DUE_OPTIONS.map(({ value, label }) => ({ value, label })),
     },
-    {
-      key: "branch",
-      label: "Branch",
-      allLabel: "All branches",
-      options: lookups.branches.map((b) => ({ value: b.id, label: b.name })),
-    },
+    ...(lookups.multiBranch
+      ? [
+          {
+            key: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            options: lookups.branches.map((b) => ({ value: b.id, label: b.name })),
+          },
+        ]
+      : []),
     {
       key: "assigned",
       label: "Assigned to",

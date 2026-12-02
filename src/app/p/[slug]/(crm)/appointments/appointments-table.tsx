@@ -43,6 +43,7 @@ export function AppointmentsTable({
   dayLabel,
   rows,
   error,
+  showBranch,
 }: {
   slug: string;
   tz: string;
@@ -50,11 +51,12 @@ export function AppointmentsTable({
   dayLabel: string;
   rows: AppointmentRow[];
   error: string | null;
+  showBranch: boolean;
 }) {
   const [pending] = useNavTransition();
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
-  if (pending) return <AppointmentsSkeleton />;
+  if (pending) return <AppointmentsSkeleton showBranch={showBranch} />;
 
   const pages = Math.max(1, Math.ceil(rows.length / size));
   const current = Math.min(page, pages);
@@ -89,7 +91,7 @@ export function AppointmentsTable({
             )
           }
         >
-          <AppointmentsHeader />
+          <AppointmentsHeader showBranch={showBranch} />
           <TableBody>
             {visible.map((a) => (
               <AppointmentTableRow
@@ -98,6 +100,7 @@ export function AppointmentsTable({
                 slug={slug}
                 tz={tz}
                 canDelete={canDelete}
+                showBranch={showBranch}
               />
             ))}
           </TableBody>
@@ -112,11 +115,13 @@ function AppointmentTableRow({
   slug,
   tz,
   canDelete,
+  showBranch,
 }: {
   row: AppointmentRow;
   slug: string;
   tz: string;
   canDelete: boolean;
+  showBranch: boolean;
 }) {
   const router = useRouter();
   return (
@@ -153,14 +158,22 @@ function AppointmentTableRow({
             Deleted record
           </span>
         )}
-        <div className="truncate text-xs text-muted-foreground tabular-nums">
-          {a.phone || "No contact info"}
-        </div>
+      </TableCell>
+      <TableCell className="truncate text-muted-foreground tabular-nums">
+        {a.phone ? (
+          <a href={`tel:${a.phone}`} className="hover:text-foreground hover:underline">
+            {a.phone}
+          </a>
+        ) : (
+          <Dash />
+        )}
       </TableCell>
       <TableCell className="truncate">{a.service ?? <Dash />}</TableCell>
-      <TableCell className="hidden truncate text-muted-foreground lg:table-cell">
-        {a.branch ?? <Dash />}
-      </TableCell>
+      {showBranch && (
+        <TableCell className="hidden truncate text-muted-foreground lg:table-cell">
+          {a.branch ?? <Dash />}
+        </TableCell>
+      )}
       <TableCell className="truncate">
         {a.assignee ?? (
           <span className="text-xs text-muted-foreground">Unassigned</span>
@@ -186,9 +199,11 @@ function SectionTitle({ title, count }: { title: string; count?: number }) {
   return (
     <h2 className="mb-2 flex items-center gap-2 text-xs font-bold tracking-widest text-muted-foreground uppercase">
       {title}
-      <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px]">
-        {count}
-      </span>
+      {count !== undefined && (
+        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+          {count}
+        </span>
+      )}
     </h2>
   );
 }
@@ -208,15 +223,18 @@ function TableCard({
   );
 }
 
-function AppointmentsHeader() {
+function AppointmentsHeader({ showBranch }: { showBranch: boolean }) {
   return (
     <TableHeader>
       <TableRow className="bg-muted/50 text-xs hover:bg-muted/50 [&>th]:h-9 [&>th]:font-medium [&>th]:text-muted-foreground">
         <TableHead className="w-28 pl-4">Time</TableHead>
         <TableHead>Client</TableHead>
-        <TableHead className="w-40">Service</TableHead>
-        <TableHead className="hidden w-36 lg:table-cell">Branch</TableHead>
-        <TableHead className="w-36">With</TableHead>
+        <TableHead>Phone</TableHead>
+        <TableHead>Service</TableHead>
+        {showBranch && (
+          <TableHead className="hidden lg:table-cell">Branch</TableHead>
+        )}
+        <TableHead>With</TableHead>
         <TableHead className="w-36">Status</TableHead>
         <TableHead className="w-14 pr-3">
           <span className="sr-only">Actions</span>
@@ -228,13 +246,17 @@ function AppointmentsHeader() {
 
 const NAME_WIDTHS = ["w-28", "w-36", "w-24", "w-32", "w-20", "w-28"];
 
-export function AppointmentsSkeleton() {
+export function AppointmentsSkeleton({
+  showBranch = true,
+}: {
+  showBranch?: boolean;
+}) {
   const [ref, count] = useFitCount<HTMLTableRowElement>();
   return (
     <section aria-busy="true" aria-label="Loading appointments">
       <Skeleton className="mb-2 h-4 w-24" />
       <TableCard>
-        <AppointmentsHeader />
+        <AppointmentsHeader showBranch={showBranch} />
         <TableBody>
           {Array.from({ length: count }, (_, i) => (
             <TableRow
@@ -251,14 +273,18 @@ export function AppointmentsSkeleton() {
                 <Skeleton
                   className={`h-3.5 ${NAME_WIDTHS[i % NAME_WIDTHS.length]}`}
                 />
-                <Skeleton className="mt-1.5 h-3 w-24" />
               </TableCell>
               <TableCell>
                 <Skeleton className="h-3.5 w-24" />
               </TableCell>
-              <TableCell className="hidden lg:table-cell">
-                <Skeleton className="h-3.5 w-20" />
+              <TableCell>
+                <Skeleton className="h-3.5 w-24" />
               </TableCell>
+              {showBranch && (
+                <TableCell className="hidden lg:table-cell">
+                  <Skeleton className="h-3.5 w-20" />
+                </TableCell>
+              )}
               <TableCell>
                 <Skeleton className="h-3.5 w-20" />
               </TableCell>

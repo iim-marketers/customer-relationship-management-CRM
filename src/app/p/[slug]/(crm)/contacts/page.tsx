@@ -79,7 +79,9 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
   const nameOf = <T extends { id: string; name: string }>(list: T[], id: string | null) => list.find((x) => x.id === id)?.name;
 
   const filters = [
-    { key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) },
+    ...(lookups.multiBranch
+      ? [{ key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) }]
+      : []),
     { key: "assigned", label: "Assigned to", allLabel: "Everyone", options: lookups.members.map((m) => ({ value: m.user_id, label: m.profile?.full_name || m.profile?.email || "Unknown" })) },
     { key: "service", label: "Service", allLabel: "All services", options: lookups.services.map((s) => ({ value: s.id, label: s.name })) },
     { key: "range", label: "Date range", allLabel: "All time", options: RANGE_OPTIONS.filter((o) => o.value !== "all").map((o) => ({ ...o })) },
@@ -119,7 +121,7 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
               <TableRow className="text-[11px] tracking-wider uppercase">
                 <SortableHead label={singular} sortKey="name" className="pl-4" {...sortProps} />
                 <SortableHead label="Phone" sortKey="phone" {...sortProps} />
-                <TableHead>Branch</TableHead>
+                {lookups.multiBranch && <TableHead>Branch</TableHead>}
                 <TableHead>Assigned to</TableHead>
                 <TableHead>Service</TableHead>
                 <TableHead className="text-right">Appointments</TableHead>
@@ -135,7 +137,7 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
                     </Link>
                   </TableCell>
                   <TableCell className="font-mono text-xs whitespace-nowrap">{c.phone ?? "—"}</TableCell>
-                  <TableCell className="max-w-44 truncate">{nameOf(lookups.branches, c.branch_id) ?? "—"}</TableCell>
+                  {lookups.multiBranch && <TableCell className="max-w-44 truncate">{nameOf(lookups.branches, c.branch_id) ?? "—"}</TableCell>}
                   <TableCell className="max-w-40 truncate">{lookups.memberName(c.assigned_to)}</TableCell>
                   <TableCell className="max-w-48 truncate">{nameOf(lookups.services, c.service_id) ?? "Not set"}</TableCell>
                   <TableCell className="text-right tabular-nums">{c.appointments?.[0]?.count ?? 0}</TableCell>

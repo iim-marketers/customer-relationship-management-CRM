@@ -111,7 +111,7 @@ async function ContactDetail({ params }: { params: Params }) {
   const client = clientLookups(lookups);
 
   const info: [string, React.ReactNode][] = [
-    ["Branch", nameOf(lookups.branches, contact.branch_id) ?? "—"],
+    ...(lookups.multiBranch ? [["Branch", nameOf(lookups.branches, contact.branch_id) ?? "—"] as [string, React.ReactNode]] : []),
     ["Service", nameOf(lookups.services, contact.service_id) ?? "Not set"],
     ["Source", nameOf(lookups.sources, contact.source_id) ?? "—"],
     ["Assigned to", lookups.memberName(contact.assigned_to)],
@@ -220,7 +220,7 @@ async function ContactDetail({ params }: { params: Params }) {
                     <div className="min-w-0">
                       <div className="text-sm font-medium">{fmt.dateTime(a.scheduled_at, ctx.tz)}</div>
                       <div className="truncate text-xs text-muted-foreground">
-                        {[nameOf(lookups.services, a.service_id), nameOf(lookups.branches, a.branch_id), a.assigned_to && `with ${lookups.memberName(a.assigned_to)}`, `${a.duration_minutes} min`]
+                        {[nameOf(lookups.services, a.service_id), lookups.multiBranch && nameOf(lookups.branches, a.branch_id), a.assigned_to && `with ${lookups.memberName(a.assigned_to)}`, `${a.duration_minutes} min`]
                           .filter(Boolean)
                           .join(" · ")}
                       </div>

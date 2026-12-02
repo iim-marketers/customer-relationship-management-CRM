@@ -331,6 +331,41 @@ export async function addLeadNote(slug: string, leadId: string, body: string) {
   });
 }
 
+export async function logRepeatEnquiry(slug: string, leadId: string, body: string, sourceId: string | null) {
+  return run(async () => {
+    const ctx = await authorizeProject(slug);
+    const { stages, sources } = await getLookups(slug);
+    const { data: lead } = await ctx.supabase
+      .from("leads")
+      .select("stage_id, contact_id, enquiry_count")
+      .eq("id", leadId)
+      .eq("project_id", ctx.project.id)
+      .maybeSingle();
+    if (!lead) return { ok: false, error: "This lead no longer exists. Refresh the page." };
+    if (lead.contact_id) return { ok: false, error: "This lead is already converted" };
+
+    const source = sources.find((s) => s.id === sourceId);
+    const reopen = stages.find((s) => s.id === lead.stage_id)?.kind === "lost";
+    const firstOpen = stages.find((s) => s.kind === "open");
+
+    const { error } = await ctx.supabase
+      .from("leads")
+      .update({
+        enquiry_count: lead.enquiry_count + 1,
+        last_enquiry_at: new Date().toISOString(),
+        ...(source ? { source_id: source.id } : {}),
+        ...(reopen && firstOpen ? { stage_id: firstOpen.id } : {}),
+      })
+      .eq("id", leadId)
+      .eq("project_id", ctx.project.id);
+    if (error) return { ok: false, error: dbError(error) };
+
+    const text = body.trim().slice(0, 2000);
+    await logActivity(ctx, leadId, "enquiry", `Repeat enquiry${source ? ` from ${source.name}` : ""}${text ? `: ${text}` : ""}`);
+    return { ok: true, message: reopen && firstOpen ? `Enquiry logged, lead reopened as ${firstOpen.name}` : "Enquiry logged" };
+  });
+}
+
 export async function convertLead(slug: string, leadId: string) {
   return run<{ contactId: string }>(async () => {
     const ctx = await authorizeProject(slug);

@@ -276,7 +276,7 @@ function LeadCard({
   const source = lookups.sources.find((s) => s.id === lead.source_id);
   const service = lookups.services.find((s) => s.id === lead.service_id)?.name;
   const member = lookups.members.find((m) => m.id === lead.assigned_to);
-  const branch = lookups.branches.find((b) => b.id === lead.branch_id)?.name;
+  const branch = lookups.multiBranch ? lookups.branches.find((b) => b.id === lead.branch_id)?.name : undefined;
   const contact = lead.phone ?? lead.email;
 
   return (

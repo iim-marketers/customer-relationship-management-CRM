@@ -4,7 +4,8 @@ import { ArrowRightLeftIcon, CheckIcon, Trash2Icon, UserCheckIcon } from "lucide
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { addLeadNote, convertLead, deleteLead, setFollowUp, toggleTask } from "@/app/p/[slug]/(crm)/actions";
+import { addLeadNote, convertLead, deleteLead, logRepeatEnquiry, setFollowUp, toggleTask } from "@/app/p/[slug]/(crm)/actions";
+import { toOptions } from "@/components/crm/fields";
 import { DateTimePicker } from "@/components/crm/date-time-picker";
 import { useAction } from "@/components/crm/use-action";
 import {
@@ -19,6 +20,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -38,14 +40,34 @@ export function FollowUpEditor({ slug, leadId, value, tz }: { slug: string; lead
   );
 }
 
-export function NoteComposer({ slug, leadId }: { slug: string; leadId: string }) {
+type SourceOption = { id: string; name: string; is_active?: boolean };
+
+export function NoteComposer({
+  slug,
+  leadId,
+  enquiry,
+}: {
+  slug: string;
+  leadId: string;
+  enquiry?: { sources: SourceOption[]; sourceId: string | null };
+}) {
   const { pending, run } = useAction();
   const [body, setBody] = useState("");
+  const [mode, setMode] = useState<"note" | "enquiry">("note");
+  const [sourceId, setSourceId] = useState(enquiry?.sourceId ?? "");
+  const isEnquiry = mode === "enquiry" && enquiry;
+
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => addLeadNote(slug, leadId, body), () => setBody(""));
+        run(
+          () => (isEnquiry ? logRepeatEnquiry(slug, leadId, body, sourceId || null) : addLeadNote(slug, leadId, body)),
+          () => {
+            setBody("");
+            setMode("note");
+          },
+        );
       }}
       className="rounded-lg border bg-card focus-within:ring-2 focus-within:ring-ring/40"
     >
@@ -53,17 +75,52 @@ export function NoteComposer({ slug, leadId }: { slug: string; leadId: string })
         value={body}
         onChange={(e) => setBody(e.target.value)}
         rows={2}
-        placeholder="Write a note…"
+        maxLength={2000}
+        placeholder={isEnquiry ? "What did they ask about this time? (optional)" : "Write a note…"}
         className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
       />
-      <div className="flex justify-end px-2 pb-2">
+      <div className="flex flex-wrap items-center gap-2 px-2 pb-2">
+        {enquiry && (
+          <div role="radiogroup" aria-label="Entry type" className="flex rounded-md bg-muted p-0.5 text-xs font-medium">
+            {(["note", "enquiry"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={mode === m}
+                onClick={() => setMode(m)}
+                className={cn(
+                  "rounded px-2.5 py-1 capitalize text-muted-foreground transition-colors hover:text-foreground",
+                  mode === m && "bg-background text-foreground shadow-xs",
+                )}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        )}
+        {isEnquiry && (
+          <Select value={sourceId || "none"} onValueChange={(v) => setSourceId(v === "none" ? "" : v)}>
+            <SelectTrigger size="sm" aria-label="Source" className="w-40 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Source not set</SelectItem>
+              {toOptions(enquiry.sources, enquiry.sourceId).map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <Button
           type="submit"
           size="sm"
-          disabled={pending || !body.trim()}
-          className="dark:disabled:bg-muted dark:disabled:text-muted-foreground dark:disabled:opacity-100"
+          disabled={pending || (!isEnquiry && !body.trim())}
+          className="ml-auto dark:disabled:bg-muted dark:disabled:text-muted-foreground dark:disabled:opacity-100"
         >
-          <span className="mt-0.5">Add note</span>
+          <span className="mt-0.5">{isEnquiry ? "Log enquiry" : "Add note"}</span>
         </Button>
       </div>
     </form>

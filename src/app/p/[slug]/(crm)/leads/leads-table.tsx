@@ -83,7 +83,9 @@ export function LeadsTable({
             />
             <SortableHead label="Status" sortKey="stage" {...sortProps} />
             <TableHead>Source</TableHead>
-            <TableHead className="hidden xl:table-cell">Branch</TableHead>
+            {lookups.multiBranch && (
+              <TableHead className="hidden xl:table-cell">Branch</TableHead>
+            )}
             <TableHead>Assigned</TableHead>
             <SortableHead
               label="Follow-up"
@@ -167,9 +169,11 @@ export function LeadsTable({
                     <Dash />
                   )}
                 </TableCell>
-                <TableCell className="hidden max-w-40 truncate text-muted-foreground xl:table-cell">
-                  {branch ?? <Dash />}
-                </TableCell>
+                {lookups.multiBranch && (
+                  <TableCell className="hidden max-w-40 truncate text-muted-foreground xl:table-cell">
+                    {branch ?? <Dash />}
+                  </TableCell>
+                )}
                 <TableCell>
                   {member ? (
                     <span className="flex items-center gap-2">

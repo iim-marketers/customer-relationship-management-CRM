@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createAppointment } from "@/app/p/[slug]/(crm)/actions";
 import { DateTimePicker } from "@/components/crm/date-time-picker";
-import { Field, SelectField, TextAreaField, toOptions } from "@/components/crm/fields";
+import { BranchField, Field, SelectField, TextAreaField, toOptions } from "@/components/crm/fields";
 import { RecordPicker, type PickedRecord } from "@/components/crm/record-picker";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
 import { SubmitButton } from "@/components/submit-button";
@@ -59,7 +59,7 @@ export function AppointmentDialog({
             options={[15, 30, 45, 60, 90, 120].map((m) => ({ value: String(m), label: `${m} min` }))}
             defaultValue="30"
           />
-          <SelectField label="Branch" name="branch_id" noneLabel="No branch" options={toOptions(lookups.branches)} defaultValue={defaults?.branch_id} />
+          <BranchField lookups={lookups} value={defaults?.branch_id ?? lookups.soleBranchId} />
           <SelectField label="Service" name="service_id" noneLabel="Not set" options={toOptions(lookups.services)} defaultValue={defaults?.service_id} />
           <SelectField
             label="With"
@@ -67,7 +67,7 @@ export function AppointmentDialog({
             noneLabel="Unassigned"
             options={lookups.members.map((m) => ({ value: m.id, label: m.name }))}
             defaultValue={defaults?.assigned_to}
-            className="sm:col-span-2"
+            className={lookups.multiBranch ? "sm:col-span-2" : undefined}
           />
           <TextAreaField label="Notes" name="notes" rows={2} className="sm:col-span-2" />
           <SubmitButton pending={pending} disabled={!picked} className="sm:col-span-2">

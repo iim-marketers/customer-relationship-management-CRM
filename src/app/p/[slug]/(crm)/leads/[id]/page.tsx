@@ -174,7 +174,9 @@ async function LeadDetail({ params }: Props) {
     ],
     ["Source", find(lookups.sources, lead.source_id) ?? "—"],
     ["Service", find(lookups.services, lead.service_id) ?? "—"],
-    ["Branch", find(lookups.branches, lead.branch_id) ?? "—"],
+    ...(lookups.multiBranch
+      ? [["Branch", find(lookups.branches, lead.branch_id) ?? "—"] as [string, React.ReactNode]]
+      : []),
   ];
 
   const messages: Message[] = [
@@ -352,7 +354,18 @@ async function LeadDetail({ params }: Props) {
                 <TabsContent key={s.id} value={s.id} className="p-5">
                   {isCurrent && (
                     <div className="mb-6">
-                      <NoteComposer slug={slug} leadId={lead.id} />
+                      <NoteComposer
+                        slug={slug}
+                        leadId={lead.id}
+                        enquiry={
+                          lead.contact_id
+                            ? undefined
+                            : {
+                                sources: lookups.sources,
+                                sourceId: lead.source_id,
+                              }
+                        }
+                      />
                     </div>
                   )}
                   {stageVisits.length === 0 ? (
@@ -530,7 +543,8 @@ async function LeadDetail({ params }: Props) {
                           </p>
                           <p className="mt-0.5 truncate text-xs text-muted-foreground">
                             {[
-                              find(lookups.branches, a.branch_id),
+                              lookups.multiBranch &&
+                                find(lookups.branches, a.branch_id),
                               find(lookups.services, a.service_id),
                             ]
                               .filter(Boolean)

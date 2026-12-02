@@ -124,7 +124,9 @@ async function Dashboard({ params, searchParams }: Props) {
   const serviceName = (id: string | null) =>
     lookups.services.find((x) => x.id === id)?.name ?? "Not set";
   const branchName = (id: string | null) =>
-    lookups.branches.find((x) => x.id === id)?.name;
+    lookups.multiBranch
+      ? lookups.branches.find((x) => x.id === id)?.name
+      : undefined;
 
   const stageTotal = s.stages.reduce((n, st) => n + st.count, 0);
   const rangeQs = range ? `&range=${range}` : "";
