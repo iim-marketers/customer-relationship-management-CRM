@@ -139,6 +139,7 @@ async function Settings({ params, searchParams }: Props) {
               slug={slug}
               members={members}
               branches={lookups.branches}
+              multiBranch={lookups.multiBranch}
               isAdmin={ctx.isAdmin}
               viewerRole={ctx.role}
               currentUserId={ctx.user.id}

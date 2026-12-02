@@ -64,7 +64,9 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
   const r = data as Report | null;
 
   const filters = [
-    { key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) },
+    ...(lookups.multiBranch
+      ? [{ key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) }]
+      : []),
     { key: "assigned", label: "Team member", allLabel: "Everyone", options: lookups.members.map((m) => ({ value: m.user_id, label: m.profile?.full_name || m.profile?.email || "Unknown" })) },
     { key: "source", label: "Source", allLabel: "All sources", options: lookups.sources.map((s) => ({ value: s.id, label: s.name })) },
     { key: "service", label: "Service", allLabel: "All services", options: lookups.services.map((s) => ({ value: s.id, label: s.name })) },

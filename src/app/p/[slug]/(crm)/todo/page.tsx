@@ -77,7 +77,7 @@ async function Todo({ params, searchParams }: Props) {
       .gte("due_at", week.from.toISOString()).lt("due_at", week.to.toISOString()),
   ]);
 
-  const branchName = (id: string | null) => lookups.branches.find((b) => b.id === id)?.name ?? null;
+  const branchName = (id: string | null) => (lookups.multiBranch ? (lookups.branches.find((b) => b.id === id)?.name ?? null) : null);
 
   type LeadRow = { id: string; name: string; phone: string | null; stage_id: string; branch_id: string | null; assigned_to: string | null; follow_up_at: string };
   type TaskRow = { id: string; title: string; notes: string | null; due_at: string; completed_at: string | null; assigned_to: string | null; lead: { id: string; name: string; phone: string | null } | null };

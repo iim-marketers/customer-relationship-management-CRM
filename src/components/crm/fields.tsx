@@ -73,3 +73,27 @@ export function SelectField({
 
 export const toOptions = (rows: { id: string; name: string; is_active?: boolean }[], keep?: string | null) =>
   rows.filter((r) => r.is_active !== false || r.id === keep).map((r) => ({ value: r.id, label: r.name }));
+
+export function BranchField({
+  lookups,
+  value,
+  noneLabel = "No branch",
+  className,
+}: {
+  lookups: { branches: { id: string; name: string; is_active?: boolean }[]; multiBranch: boolean };
+  value?: string | null;
+  noneLabel?: string;
+  className?: string;
+}) {
+  if (!lookups.multiBranch) return <input type="hidden" name="branch_id" value={value ?? ""} />;
+  return (
+    <SelectField
+      label="Branch"
+      name="branch_id"
+      noneLabel={noneLabel}
+      options={toOptions(lookups.branches, value)}
+      defaultValue={value}
+      className={className}
+    />
+  );
+}

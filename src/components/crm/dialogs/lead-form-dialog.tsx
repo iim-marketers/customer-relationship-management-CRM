@@ -4,13 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createLead, updateLead } from "@/app/p/[slug]/(crm)/actions";
 import { DateTimePicker } from "@/components/crm/date-time-picker";
-import {
-  Field,
-  SelectField,
-  TextAreaField,
-  TextField,
-  toOptions,
-} from "@/components/crm/fields";
+import { BranchField, Field, SelectField, TextAreaField, TextField, toOptions } from "@/components/crm/fields";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
 import { SubmitButton } from "@/components/submit-button";
 import {
@@ -104,7 +98,10 @@ export function LeadFormDialog({
           <SelectField
             label="Stage"
             name="stage_id"
-            options={lookups.stages.map((s) => ({
+            options={(lead?.contact_id
+              ? lookups.stages.filter((s) => s.id === lead.stage_id)
+              : lookups.stages
+            ).map((s) => ({
               value: s.id,
               label: s.name,
             }))}
@@ -126,12 +123,9 @@ export function LeadFormDialog({
             options={toOptions(lookups.services, lead?.service_id)}
             defaultValue={lead?.service_id}
           />
-          <SelectField
-            label="Branch"
-            name="branch_id"
-            noneLabel="No branch"
-            options={toOptions(lookups.branches, lead?.branch_id)}
-            defaultValue={lead?.branch_id}
+          <BranchField
+            lookups={lookups}
+            value={lead ? lead.branch_id : lookups.soleBranchId}
           />
           <SelectField
             label="Assigned to"
@@ -151,7 +145,7 @@ export function LeadFormDialog({
               placeholder="No follow-up"
             />
           </Field>
-          <div className="hidden sm:block" />
+          {lookups.multiBranch && <div className="hidden sm:block" />}
           <TextAreaField
             label="Notes / enquiry"
             name="notes"

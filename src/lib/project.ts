@@ -72,6 +72,8 @@ export const getLookups = cache(async (slug: string) => {
     sources: (sources.data ?? []) as Source[],
     services: (services.data ?? []) as Service[],
     branches: (branches.data ?? []) as Branch[],
+    multiBranch: (branches.data ?? []).length > 1,
+    soleBranchId: branches.data?.length === 1 ? (branches.data[0].id as string) : null,
     members: memberList,
     memberName: (id: string | null | undefined) => {
       if (!id) return "Unassigned";
@@ -89,6 +91,8 @@ export function clientLookups(l: Lookups) {
     sources: l.sources,
     services: l.services,
     branches: l.branches,
+    multiBranch: l.multiBranch,
+    soleBranchId: l.soleBranchId,
     members: l.members
       .filter((m) => m.is_active)
       .map((m) => ({ id: m.user_id, name: m.profile?.full_name || m.profile?.email || "Unknown", email: m.profile?.email ?? null, role: m.role })),

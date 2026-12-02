@@ -89,7 +89,9 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   const filters = [
     { key: "status", label: "Status", allLabel: "All statuses", options: STATUSES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) })) },
     { key: "direction", label: "Type", allLabel: "All types", options: DIRECTIONS.map((d) => ({ value: d, label: d[0].toUpperCase() + d.slice(1) })) },
-    { key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) },
+    ...(lookups.multiBranch
+      ? [{ key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) }]
+      : []),
     { key: "range", label: "Date range", allLabel: "All time", options: RANGE_OPTIONS.filter((o) => o.value !== "all").map((o) => ({ ...o })) },
   ];
 
@@ -98,6 +100,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
       slug={slug}
       projectId={ctx.project.id}
       lookups={clientLookups(lookups)}
+      tz={ctx.tz}
       defaultWhen={toZonedInput(now, ctx.tz)}
       trigger={
         <Button>
@@ -143,7 +146,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
             </Button>
           }
         >
-          Try a different status, type, branch or date range.
+          Try a different status, type{lookups.multiBranch ? ", branch" : ""} or date range.
         </EmptyState>
       ) : calls.length === 0 ? (
         <EmptyState icon={PhoneIcon} title="No calls logged yet" action={logCall}>
@@ -158,7 +161,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                 <SortableHead label="Type" sortKey="type" {...sortProps} />
                 <SortableHead label="Status" sortKey="status" {...sortProps} />
                 <SortableHead label="Handled by" sortKey="handled" {...sortProps} />
-                <TableHead>Branch</TableHead>
+                {lookups.multiBranch && <TableHead>Branch</TableHead>}
                 <SortableHead label="Duration" sortKey="duration" firstDir="desc" align="right" className="text-right" {...sortProps} />
                 <SortableHead label="Date" sortKey="date" firstDir="desc" {...sortProps} />
                 <TableHead className="pr-4">
@@ -199,7 +202,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                       <div className="truncate">{c.handled_by ?? "—"}</div>
                       {c.agent_status && <div className="truncate text-xs text-muted-foreground capitalize">{c.agent_status.toLowerCase()}</div>}
                     </TableCell>
-                    <TableCell className="max-w-40 truncate text-muted-foreground">{branchName(c.branch_id)}</TableCell>
+                    {lookups.multiBranch && <TableCell className="max-w-40 truncate text-muted-foreground">{branchName(c.branch_id)}</TableCell>}
                     <TableCell className="text-right tabular-nums">{formatDuration(c.duration_seconds)}</TableCell>
                     <TableCell className="text-muted-foreground">{fmt.dateTime(c.called_at, ctx.tz)}</TableCell>
                     <TableCell className="pr-4">

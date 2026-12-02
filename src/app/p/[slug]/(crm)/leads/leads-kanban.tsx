@@ -5,9 +5,10 @@ import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { deleteLead, moveLeadStage } from "@/app/p/[slug]/(crm)/actions";
+import { deleteLead, moveLeadStage, type StageMoveOptions } from "@/app/p/[slug]/(crm)/actions";
 import { NETWORK_ERROR } from "@/lib/errors";
 import { LeadFormDialog } from "@/components/crm/dialogs/lead-form-dialog";
+import { useStageMove } from "@/components/crm/stage-move";
 import { useAction } from "@/components/crm/use-action";
 import {
   AlertDialog,
@@ -130,16 +131,28 @@ export function LeadsKanban({
     });
   });
 
+  const { requestMove, dialogs } = useStageMove({
+    slug,
+    tz,
+    stages: optimistic.map((c) => c.stage),
+    commit: (leadId, to, opts) => commit(leadId, to, opts),
+  });
+
   const onDrop = (stageId: string, e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(null);
     const leadId = e.dataTransfer.getData("text/lead-id");
     const from = e.dataTransfer.getData("text/from-stage");
     if (!leadId || from === stageId) return;
+    const lead = optimistic.flatMap((c) => c.leads).find((l) => l.id === leadId);
+    if (lead) requestMove(lead, stageId);
+  };
+
+  const commit = (leadId: string, stageId: string, opts: StageMoveOptions) => {
     start(async () => {
       move({ leadId, to: stageId });
       try {
-        const r = await moveLeadStage(slug, leadId, stageId);
+        const r = await moveLeadStage(slug, leadId, stageId, opts);
         if (r.ok) toast.success(r.message);
         else toast.error(r.error);
       } catch (e) {
@@ -150,90 +163,93 @@ export function LeadsKanban({
   };
 
   return (
-    <div
-      onDragStart={autoScroll.begin}
-      onDragOver={autoScroll.track}
-      onDragLeave={autoScroll.leave}
-      onDrop={autoScroll.end}
-      onDragEnd={autoScroll.end}
-      className={cn(
-        "-mx-3 -mb-8 flex scroll-px-3 gap-3 overflow-x-auto px-3 pb-3 sm:-mx-4 sm:scroll-px-4 sm:px-4 lg:-mx-6 lg:scroll-px-6 lg:px-6",
-        autoScroll.active ? "snap-none" : "snap-x",
-      )}
-    >
-      {optimistic.map(({ stage, leads, count }) => {
-        const states = leads.map((l) => activityState(l, nowIso, todayEndIso));
-        const KindIcon = stage.kind === "won" ? TrophyIcon : stage.kind === "lost" ? CircleXIcon : null;
-        return (
-          <section
-            key={stage.id}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragOver(stage.id);
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver((s) => (s === stage.id ? null : s));
-            }}
-            onDrop={(e) => onDrop(stage.id, e)}
-            className={cn(
-              "group/col flex h-[calc(100svh-12.5rem)] min-h-96 w-[85vw] max-w-72 shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-t-[3px] bg-muted/60 transition-colors sm:w-72 dark:bg-muted/30",
-              dragOver === stage.id && "border-primary/50 bg-accent/70 dark:bg-accent/40",
-            )}
-            style={{ borderTopColor: stage.color }}
-          >
-            <header className="px-3 pt-2.5 pb-2">
-              <div className="flex items-center gap-2">
-                {KindIcon ? (
-                  <KindIcon className="size-4 shrink-0" style={{ color: stage.color }} />
-                ) : (
-                  <span className="size-2 shrink-0 rounded-full" style={{ background: stage.color }} />
-                )}
-                <h2 className="truncate text-sm font-semibold">{stage.name}</h2>
-                <span className="rounded-full bg-background px-1.5 py-px text-xs font-semibold text-muted-foreground tabular-nums ring-1 ring-border">
-                  {count}
-                </span>
-                <LeadFormDialog
-                  slug={slug}
-                  tz={tz}
-                  lookups={lookups}
-                  defaultStageId={stage.id}
-                  trigger={
-                    <Button variant="outline" size="icon-xs" aria-label={`Add lead to ${stage.name}`} title={`Add lead to ${stage.name}`} className="ml-auto text-muted-foreground">
-                      <PlusIcon />
-                    </Button>
-                  }
-                />
-              </div>
-            </header>
-
-            <div data-drag-scroll className="flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
-              {leads.map((lead, i) => (
-                <LeadCard key={lead.id} slug={slug} tz={tz} lead={lead} lookups={lookups} canDelete={canDelete} state={states[i]} />
-              ))}
-              {leads.length === 0 && (
-                <div
-                  className={cn(
-                    "flex h-35 shrink-0 flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-muted-foreground/25 px-4 text-center text-xs text-muted-foreground",
-                    dragOver === stage.id && "border-primary/50 text-primary",
+    <>
+      {dialogs}
+      <div
+        onDragStart={autoScroll.begin}
+        onDragOver={autoScroll.track}
+        onDragLeave={autoScroll.leave}
+        onDrop={autoScroll.end}
+        onDragEnd={autoScroll.end}
+        className={cn(
+          "-mx-3 -mb-8 flex scroll-px-3 gap-3 overflow-x-auto px-3 pb-3 sm:-mx-4 sm:scroll-px-4 sm:px-4 lg:-mx-6 lg:scroll-px-6 lg:px-6",
+          autoScroll.active ? "snap-none" : "snap-x",
+        )}
+      >
+        {optimistic.map(({ stage, leads, count }) => {
+          const states = leads.map((l) => activityState(l, nowIso, todayEndIso));
+          const KindIcon = stage.kind === "won" ? TrophyIcon : stage.kind === "lost" ? CircleXIcon : null;
+          return (
+            <section
+              key={stage.id}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(stage.id);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver((s) => (s === stage.id ? null : s));
+              }}
+              onDrop={(e) => onDrop(stage.id, e)}
+              className={cn(
+                "group/col flex h-[calc(100svh-12.5rem)] min-h-96 w-[85vw] max-w-72 shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-t-[3px] bg-muted/60 transition-colors sm:w-72 dark:bg-muted/30",
+                dragOver === stage.id && "border-primary/50 bg-accent/70 dark:bg-accent/40",
+              )}
+              style={{ borderTopColor: stage.color }}
+            >
+              <header className="px-3 pt-2.5 pb-2">
+                <div className="flex items-center gap-2">
+                  {KindIcon ? (
+                    <KindIcon className="size-4 shrink-0" style={{ color: stage.color }} />
+                  ) : (
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: stage.color }} />
                   )}
-                >
-                  <InboxIcon className="size-5 opacity-60" />
-                  {dragOver === stage.id ? "Release to move here" : "No leads in this stage"}
+                  <h2 className="truncate text-sm font-semibold">{stage.name}</h2>
+                  <span className="rounded-full bg-background px-1.5 py-px text-xs font-semibold text-muted-foreground tabular-nums ring-1 ring-border">
+                    {count}
+                  </span>
+                  <LeadFormDialog
+                    slug={slug}
+                    tz={tz}
+                    lookups={lookups}
+                    defaultStageId={stage.id}
+                    trigger={
+                      <Button variant="outline" size="icon-xs" aria-label={`Add lead to ${stage.name}`} title={`Add lead to ${stage.name}`} className="ml-auto text-muted-foreground">
+                        <PlusIcon />
+                      </Button>
+                    }
+                  />
                 </div>
-              )}
-              {count > limit && (
-                <Link
-                  href={`/p/${slug}/leads?stage=${stageSlug(stage.name)}`}
-                  className="rounded-md py-2 text-center text-xs font-medium text-info hover:bg-background"
-                >
-                  View all {count} in list
-                </Link>
-              )}
-            </div>
-          </section>
-        );
-      })}
-    </div>
+              </header>
+
+              <div data-drag-scroll className="flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+                {leads.map((lead, i) => (
+                  <LeadCard key={lead.id} slug={slug} tz={tz} lead={lead} lookups={lookups} canDelete={canDelete} state={states[i]} />
+                ))}
+                {leads.length === 0 && (
+                  <div
+                    className={cn(
+                      "flex h-35 shrink-0 flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-muted-foreground/25 px-4 text-center text-xs text-muted-foreground",
+                      dragOver === stage.id && "border-primary/50 text-primary",
+                    )}
+                  >
+                    <InboxIcon className="size-5 opacity-60" />
+                    {dragOver === stage.id ? "Release to move here" : "No leads in this stage"}
+                  </div>
+                )}
+                {count > limit && (
+                  <Link
+                    href={`/p/${slug}/leads?stage=${stageSlug(stage.name)}`}
+                    className="rounded-md py-2 text-center text-xs font-medium text-info hover:bg-background"
+                  >
+                    View all {count} in list
+                  </Link>
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
@@ -260,12 +276,12 @@ function LeadCard({
   const source = lookups.sources.find((s) => s.id === lead.source_id);
   const service = lookups.services.find((s) => s.id === lead.service_id)?.name;
   const member = lookups.members.find((m) => m.id === lead.assigned_to);
-  const branch = lookups.branches.find((b) => b.id === lead.branch_id)?.name;
+  const branch = lookups.multiBranch ? lookups.branches.find((b) => b.id === lead.branch_id)?.name : undefined;
   const contact = lead.phone ?? lead.email;
 
   return (
     <article
-      draggable
+      draggable={!lead.contact_id}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/lead-id", lead.id);
         e.dataTransfer.setData("text/from-stage", lead.stage_id);

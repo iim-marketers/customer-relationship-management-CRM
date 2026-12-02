@@ -100,7 +100,9 @@ async function Appointments({ params, searchParams }: Props) {
   const defaultWhen = `${selected}T${selected === today ? toZonedInput(new Date(now.getTime() + 3600_000), tz).slice(11, 13) : "10"}:00`;
 
   const filterDefs: FilterDef[] = [
-    { key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) },
+    ...(lookups.multiBranch
+      ? [{ key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) }]
+      : []),
     { key: "status", label: "Status", allLabel: "All statuses", options: APPOINTMENT_STATUSES },
     { key: "assigned", label: "With", allLabel: "Everyone", options: cl.members.map((m) => ({ value: m.id, label: m.name })) },
   ];
@@ -141,6 +143,7 @@ async function Appointments({ params, searchParams }: Props) {
         dayLabel={dayLabel}
         rows={tableRows}
         error={error ? dbError(error) : null}
+        showBranch={lookups.multiBranch}
       />
     </NavTransitionProvider>
   );

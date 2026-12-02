@@ -3,12 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createContact, updateContact } from "@/app/p/[slug]/(crm)/actions";
-import {
-  SelectField,
-  TextAreaField,
-  TextField,
-  toOptions,
-} from "@/components/crm/fields";
+import { BranchField, SelectField, TextAreaField, TextField, toOptions } from "@/components/crm/fields";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
 import { SubmitButton } from "@/components/submit-button";
 import {
@@ -86,12 +81,9 @@ export function ContactFormDialog({
             type="email"
             defaultValue={contact?.email ?? ""}
           />
-          <SelectField
-            label="Branch"
-            name="branch_id"
-            noneLabel="No branch"
-            options={toOptions(lookups.branches, contact?.branch_id)}
-            defaultValue={contact?.branch_id}
+          <BranchField
+            lookups={lookups}
+            value={contact ? contact.branch_id : lookups.soleBranchId}
           />
           <SelectField
             label="Service"
@@ -116,7 +108,7 @@ export function ContactFormDialog({
               label: m.name,
             }))}
             defaultValue={contact?.assigned_to}
-            className="sm:col-span-2"
+            className={lookups.multiBranch ? "sm:col-span-2" : undefined}
           />
           <TextAreaField
             label="Notes"

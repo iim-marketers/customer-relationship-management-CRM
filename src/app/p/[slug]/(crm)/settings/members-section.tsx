@@ -2,7 +2,7 @@
 
 import { PencilIcon, PlusIcon, UserMinusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-import { SelectField, TextField, toOptions } from "@/components/crm/fields";
+import { BranchField, SelectField, TextField } from "@/components/crm/fields";
 import { SortableHead } from "@/components/crm/sortable-head";
 import { TablePagination } from "@/components/crm/table-pagination";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
@@ -76,9 +76,11 @@ function roleOptions(viewerRole: MemberRole, includeOwner: boolean) {
 function AddMemberDialog({
   slug,
   branches,
+  multiBranch,
 }: {
   slug: string;
   branches: Branch[];
+  multiBranch: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { pending, run } = useAction();
@@ -134,11 +136,9 @@ function AddMemberDialog({
             defaultValue="agent"
             className="sm:col-span-2"
           />
-          <SelectField
-            label="Branch"
-            name="branch_id"
+          <BranchField
+            lookups={{ branches, multiBranch }}
             noneLabel="All branches"
-            options={toOptions(branches)}
             className="sm:col-span-2"
           />
           <SubmitButton pending={pending} className="sm:col-span-2">
@@ -154,12 +154,14 @@ function EditMemberDialog({
   slug,
   member,
   branches,
+  multiBranch,
   viewerRole,
   isSelf,
 }: {
   slug: string;
   member: MemberRow;
   branches: Branch[];
+  multiBranch: boolean;
   viewerRole: MemberRole;
   isSelf: boolean;
 }) {
@@ -209,12 +211,10 @@ function EditMemberDialog({
               defaultValue={member.role}
             />
           )}
-          <SelectField
-            label="Branch"
-            name="branch_id"
+          <BranchField
+            lookups={{ branches, multiBranch }}
+            value={member.branch_id}
             noneLabel="All branches"
-            options={toOptions(branches, member.branch_id)}
-            defaultValue={member.branch_id}
           />
           <SubmitButton pending={pending}>Save</SubmitButton>
         </form>
@@ -229,6 +229,7 @@ export function MembersSection({
   slug,
   members,
   branches,
+  multiBranch,
   isAdmin,
   viewerRole,
   currentUserId,
@@ -236,6 +237,7 @@ export function MembersSection({
   slug: string;
   members: MemberRow[];
   branches: Branch[];
+  multiBranch: boolean;
   isAdmin: boolean;
   viewerRole: MemberRole;
   currentUserId: string;
@@ -268,7 +270,7 @@ export function MembersSection({
             Protected rule: at least one active owner must always remain.
           </p>
         </div>
-        {isAdmin && <AddMemberDialog slug={slug} branches={branches} />}
+        {isAdmin && <AddMemberDialog slug={slug} branches={branches} multiBranch={multiBranch} />}
       </div>
       <div className="overflow-hidden rounded-xl border">
         <Table>
@@ -277,7 +279,9 @@ export function MembersSection({
               <SortableHead label="Name" sortKey="name" {...sortProps} />
               <SortableHead label="Email" sortKey="email" {...sortProps} />
               <SortableHead label="Role" sortKey="role" {...sortProps} />
-              <SortableHead label="Branch" sortKey="branch" {...sortProps} />
+              {multiBranch && (
+                <SortableHead label="Branch" sortKey="branch" {...sortProps} />
+              )}
               <SortableHead label="Active" sortKey="active" {...sortProps} />
               {isAdmin && <TableHead className="text-right">Actions</TableHead>}
             </TableRow>
@@ -313,9 +317,11 @@ export function MembersSection({
                       {ROLE_LABELS[m.role]}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {branchName(m.branch_id)}
-                  </TableCell>
+                  {multiBranch && (
+                    <TableCell className="text-muted-foreground">
+                      {branchName(m.branch_id)}
+                    </TableCell>
+                  )}
                   <TableCell>
                     <Switch
                       checked={m.is_active}
@@ -333,6 +339,7 @@ export function MembersSection({
                           slug={slug}
                           member={m}
                           branches={branches}
+                          multiBranch={multiBranch}
                           viewerRole={viewerRole}
                           isSelf={isSelf}
                         />

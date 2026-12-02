@@ -6,13 +6,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { createCallLog } from "@/app/p/[slug]/(crm)/actions";
 import { DateTimePicker } from "@/components/crm/date-time-picker";
-import {
-  Field,
-  SelectField,
-  TextAreaField,
-  TextField,
-  toOptions,
-} from "@/components/crm/fields";
+import { BranchField, Field, SelectField, TextAreaField, TextField } from "@/components/crm/fields";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
 import { SubmitButton } from "@/components/submit-button";
 import {
@@ -36,12 +30,14 @@ export function CallLogDialog({
   slug,
   projectId,
   lookups,
+  tz,
   defaultWhen,
   trigger,
 }: {
   slug: string;
   projectId: string;
   lookups: ClientLookups;
+  tz: string;
   defaultWhen: string;
   trigger: React.ReactNode;
 }) {
@@ -83,7 +79,7 @@ export function CallLogDialog({
               },
             ),
           )}
-          className="grid gap-4 sm:grid-cols-2"
+          className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2"
         >
           <TextField
             label="Phone"
@@ -155,12 +151,7 @@ export function CallLogDialog({
             name="agent_status"
             placeholder="e.g. Connected, Drop"
           />
-          <SelectField
-            label="Branch"
-            name="branch_id"
-            noneLabel="No branch"
-            options={toOptions(lookups.branches)}
-          />
+          <BranchField lookups={lookups} value={lookups.soleBranchId} />
           <RecordingField
             projectId={projectId}
             value={recording}
@@ -171,10 +162,23 @@ export function CallLogDialog({
               setRecording(next);
             }}
           />
+          <Field
+            label="Next follow-up"
+            className={lookups.multiBranch ? "sm:col-span-2" : undefined}
+          >
+            <DateTimePicker
+              name="next_follow_up_at"
+              tz={tz}
+              placeholder="No follow-up"
+            />
+            <p className="text-xs text-muted-foreground">
+              Empty clears an overdue follow-up.
+            </p>
+          </Field>
           <TextAreaField
             label="Remarks"
             name="remarks"
-            rows={3}
+            rows={2}
             maxLength={2000}
             placeholder="What was discussed, next steps…"
             className="sm:col-span-2"
@@ -200,12 +204,14 @@ function fileSize(bytes: number) {
 }
 
 function RecordingField({
+  className,
   projectId,
   value,
   uploading,
   onUploading,
   onChange,
 }: {
+  className?: string;
   projectId: string;
   value: Recording | null;
   uploading: boolean;
@@ -250,7 +256,7 @@ function RecordingField({
 
   if (mode === "link") {
     return (
-      <Field label="Recording">
+      <Field label="Recording" className={className}>
         <Input name="recording_url" type="url" placeholder="https://…" />
         {toggle}
       </Field>
@@ -258,7 +264,7 @@ function RecordingField({
   }
 
   return (
-    <Field label="Recording">
+    <Field label="Recording" className={className}>
       <input type="hidden" name="recording_path" value={value?.path ?? ""} />
       <input
         ref={input}
