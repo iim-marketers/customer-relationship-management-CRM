@@ -180,7 +180,7 @@ export function FilterBar({
           </PopoverTrigger>
         </div>
       </PopoverAnchor>
-      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) gap-0 p-0">
         <div className="flex items-center justify-between border-b px-4 py-2.5">
           <span className="flex items-center gap-2 text-sm font-semibold">
             <FilterIcon className="size-4 text-primary" /> Filters

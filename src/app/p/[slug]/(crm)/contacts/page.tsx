@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ActiveFilters, FilterBar } from "@/components/crm/filter-bar";
+import { NavTransitionProvider } from "@/components/crm/nav-transition";
 import { PageHeader } from "@/components/crm/page-header";
 import { TablePagination } from "@/components/crm/table-pagination";
 import { SortableHead } from "@/components/crm/sortable-head";
@@ -16,8 +17,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmt, RANGE_OPTIONS, resolveRange } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
+import { cleanSearchTerm, contactSearchFilter, MIN_SEARCH_LENGTH } from "@/lib/search";
 import type { Contact } from "@/lib/types";
 import { ContactFormDialog } from "./contact-form-dialog";
+import { ContactsBody, ContactsRows, ContactsTableSkeleton, HideWhileLoading } from "./contacts-loading";
 import { singularOf } from "./labels";
 
 export const metadata: Metadata = { title: "Records" };
@@ -32,9 +35,8 @@ export default function ContactsPage({ params, searchParams }: { params: Params;
     <Suspense
       fallback={
         <div className="space-y-4 pt-3">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-20 rounded-lg" />
-          <Skeleton className="h-96 rounded-lg" />
+          <Skeleton className="h-10 w-64" />
+          <ContactsTableSkeleton />
         </div>
       }
     >
@@ -65,6 +67,9 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
     .order(sortColumn, { ascending: sort.ascending, nullsFirst: false })
     .order("id")
     .range(from, to);
+  const term = cleanSearchTerm(sp.q);
+  const searching = term.length >= MIN_SEARCH_LENGTH;
+  if (searching) query = query.or(contactSearchFilter(term));
   if (sp.branch) query = query.eq("branch_id", sp.branch);
   if (sp.assigned) query = query.eq("assigned_to", sp.assigned);
   if (sp.service) query = query.eq("service_id", sp.service);
@@ -88,7 +93,7 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
   ];
 
   return (
-    <>
+    <NavTransitionProvider>
       <PageHeader
         title={`${singular} Records`}
         description={`${total} ${total === 1 ? singular.toLowerCase() : label.toLowerCase()}`}
@@ -104,51 +109,59 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
             }
           />
         }
-        search={<FilterBar filters={filters} />}
+        search={<FilterBar filters={filters} keep={["q"]} live placeholder="Search name, phone or email…" />}
       />
-      <ActiveFilters filters={filters} className="-mt-1 mb-4 flex-wrap" />
+      <ActiveFilters filters={filters} keep={["q"]} className="-mt-1 mb-4 flex-wrap" />
 
-      {error ? (
-        <EmptyState>Couldn&apos;t load {label.toLowerCase()}. {dbError(error)}</EmptyState>
-      ) : rows.length === 0 ? (
-        <EmptyState>
-          No {label.toLowerCase()} here yet. Converting a lead adds them automatically.
-        </EmptyState>
-      ) : (
-        <div className="overflow-hidden rounded-lg border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow className="text-[11px] tracking-wider uppercase">
-                <SortableHead label={singular} sortKey="name" className="pl-4" {...sortProps} />
-                <SortableHead label="Phone" sortKey="phone" {...sortProps} />
-                {lookups.multiBranch && <TableHead>Branch</TableHead>}
-                <TableHead>Assigned to</TableHead>
-                <TableHead>Service</TableHead>
-                <TableHead className="text-right">Appointments</TableHead>
-                <SortableHead label="Since" sortKey="created" firstDir="desc" className="pr-4" {...sortProps} />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell className="max-w-56 truncate pl-4 font-medium">
-                    <Link href={`${base}/contacts/${c.id}`} className="text-info hover:underline">
-                      {c.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs whitespace-nowrap">{c.phone ?? "—"}</TableCell>
-                  {lookups.multiBranch && <TableCell className="max-w-44 truncate">{nameOf(lookups.branches, c.branch_id) ?? "—"}</TableCell>}
-                  <TableCell className="max-w-40 truncate">{lookups.memberName(c.assigned_to)}</TableCell>
-                  <TableCell className="max-w-48 truncate">{nameOf(lookups.services, c.service_id) ?? "Not set"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{c.appointments?.[0]?.count ?? 0}</TableCell>
-                  <TableCell className="pr-4 whitespace-nowrap text-muted-foreground">{fmt.date(c.created_at, ctx.tz)}</TableCell>
+      <ContactsBody empty={rows.length === 0} showBranch={lookups.multiBranch}>
+        {error ? (
+          <EmptyState>Couldn&apos;t load {label.toLowerCase()}. {dbError(error)}</EmptyState>
+        ) : rows.length === 0 ? (
+          <EmptyState>
+            {searching || sp.branch || sp.assigned || sp.service || sp.range
+              ? `No ${label.toLowerCase()} match your search or filters.`
+              : `No ${label.toLowerCase()} here yet. Converting a lead adds them automatically.`}
+          </EmptyState>
+        ) : (
+          <div className="overflow-hidden rounded-lg border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow className="text-[11px] tracking-wider uppercase">
+                  <SortableHead label={singular} sortKey="name" className="pl-4" {...sortProps} />
+                  <SortableHead label="Phone" sortKey="phone" {...sortProps} />
+                  {lookups.multiBranch && <TableHead>Branch</TableHead>}
+                  <TableHead>Assigned to</TableHead>
+                  <TableHead>Service</TableHead>
+                  <TableHead className="text-right">Appointments</TableHead>
+                  <SortableHead label="Since" sortKey="created" firstDir="desc" className="pr-4" {...sortProps} />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <TablePagination pathname={`${base}/contacts`} searchParams={sp} page={page} size={size} total={total} noun={label.toLowerCase()} />
-        </div>
-      )}
-    </>
+              </TableHeader>
+              <TableBody>
+                <ContactsRows showBranch={lookups.multiBranch}>
+                  {rows.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell className="max-w-56 truncate pl-4 font-medium">
+                        <Link href={`${base}/contacts/${c.id}`} className="text-info hover:underline">
+                          {c.name}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs whitespace-nowrap">{c.phone ?? "—"}</TableCell>
+                      {lookups.multiBranch && <TableCell className="max-w-44 truncate">{nameOf(lookups.branches, c.branch_id) ?? "—"}</TableCell>}
+                      <TableCell className="max-w-40 truncate">{lookups.memberName(c.assigned_to)}</TableCell>
+                      <TableCell className="max-w-48 truncate">{nameOf(lookups.services, c.service_id) ?? "Not set"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{c.appointments?.[0]?.count ?? 0}</TableCell>
+                      <TableCell className="pr-4 whitespace-nowrap text-muted-foreground">{fmt.date(c.created_at, ctx.tz)}</TableCell>
+                    </TableRow>
+                  ))}
+                </ContactsRows>
+              </TableBody>
+            </Table>
+            <HideWhileLoading>
+              <TablePagination pathname={`${base}/contacts`} searchParams={sp} page={page} size={size} total={total} noun={label.toLowerCase()} />
+            </HideWhileLoading>
+          </div>
+        )}
+      </ContactsBody>
+    </NavTransitionProvider>
   );
 }
