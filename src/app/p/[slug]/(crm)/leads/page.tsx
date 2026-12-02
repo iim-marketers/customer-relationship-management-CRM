@@ -359,7 +359,6 @@ async function Leads({ params, searchParams }: Props) {
     <NavTransitionProvider>
       <PageHeader
         title="Pipeline"
-        // description={`${total.toLocaleString("en-IN")} ${range.key === "all" ? "" : `${range.label.toLowerCase()} · `}leads`}
         search={filters}
         actions={
           <>
