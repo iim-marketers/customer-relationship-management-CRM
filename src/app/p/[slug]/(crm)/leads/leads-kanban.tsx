@@ -108,6 +108,7 @@ export function LeadsKanban({
   limit,
   nowIso,
   todayEndIso,
+  filtered = false,
 }: {
   slug: string;
   tz: string;
@@ -117,6 +118,7 @@ export function LeadsKanban({
   limit: number;
   nowIso: string;
   todayEndIso: string;
+  filtered?: boolean;
 }) {
   const [, start] = useTransition();
   const [dragOver, setDragOver] = useState<string | null>(null);
@@ -233,7 +235,7 @@ export function LeadsKanban({
                     )}
                   >
                     <InboxIcon className="size-5 opacity-60" />
-                    {dragOver === stage.id ? "Release to move here" : "No leads in this stage"}
+                    {dragOver === stage.id ? "Release to move here" : filtered ? "No matching leads" : "No leads in this stage"}
                   </div>
                 )}
                 {count > limit && (

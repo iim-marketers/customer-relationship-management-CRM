@@ -2,7 +2,7 @@ import { io } from "next/cache";
 import { dbError } from "@/lib/errors";
 import { pageWindow } from "@/lib/pagination";
 import { parseSort } from "@/lib/sorting";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, UsersIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -11,6 +11,7 @@ import { NavTransitionProvider } from "@/components/crm/nav-transition";
 import { PageHeader } from "@/components/crm/page-header";
 import { TablePagination } from "@/components/crm/table-pagination";
 import { SortableHead } from "@/components/crm/sortable-head";
+import { NoResults } from "@/components/crm/no-results";
 import { EmptyState } from "@/components/crm/panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -101,8 +102,7 @@ async function Contacts({
     .order("id")
     .range(from, to);
   const term = cleanSearchTerm(sp.q);
-  const searching = term.length >= MIN_SEARCH_LENGTH;
-  if (searching) query = query.or(contactSearchFilter(term));
+  if (term.length >= MIN_SEARCH_LENGTH) query = query.or(contactSearchFilter(term));
   if (sp.branch) query = query.eq("branch_id", sp.branch);
   if (sp.assigned) query = query.eq("assigned_to", sp.assigned);
   if (sp.service) query = query.eq("service_id", sp.service);
@@ -201,11 +201,16 @@ async function Contacts({
             Couldn&apos;t load {label.toLowerCase()}. {dbError(error)}
           </EmptyState>
         ) : rows.length === 0 ? (
-          <EmptyState>
-            {searching || sp.branch || sp.assigned || sp.service || sp.range
-              ? `No ${label.toLowerCase()} match your search or filters.`
-              : `No ${label.toLowerCase()} here yet. Converting a lead adds them automatically.`}
-          </EmptyState>
+          <NoResults
+            noun={label.toLowerCase()}
+            filterKeys={["branch", "assigned", "service", "range"]}
+            keep={["sort", "dir", "size"]}
+            empty={
+              <EmptyState icon={UsersIcon} title={`No ${label.toLowerCase()} yet`}>
+                Converting a lead adds them here automatically.
+              </EmptyState>
+            }
+          />
         ) : (
           <div className="overflow-hidden rounded-lg border bg-card">
             <Table>

@@ -13,12 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { addDaysYmd, dayBounds, fmt, isYmd, toZonedInput, weekStart, ymdInTz } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
+import { MIN_SEARCH_LENGTH, cleanSearchTerm, contactSearchFilter } from "@/lib/search";
 import { APPOINTMENT_STATUSES, type Appointment } from "@/lib/types";
 import { type AppointmentRow, AppointmentsSkeleton, AppointmentsTable } from "./appointments-table";
 
 export const metadata: Metadata = { title: "Appointments" };
 
-type SP = { date?: string; branch?: string; status?: string; assigned?: string };
+type SP = { q?: string; date?: string; branch?: string; status?: string; assigned?: string };
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SP> };
 
 export default function AppointmentsPage(props: Props) {
@@ -73,6 +74,30 @@ async function Appointments({ params, searchParams }: Props) {
   if (sp.assigned) {
     q = q.eq("assigned_to", sp.assigned);
     wq = wq.eq("assigned_to", sp.assigned);
+  }
+  const term = cleanSearchTerm(sp.q);
+  const searching = term.length >= MIN_SEARCH_LENGTH;
+  if (searching) {
+    const filter = contactSearchFilter(term);
+    const [{ data: leadHits }, { data: contactHits }] = await Promise.all([
+      supabase.from("leads").select("id").eq("project_id", project.id).or(filter).limit(200),
+      supabase.from("contacts").select("id").eq("project_id", project.id).or(filter).limit(200),
+    ]);
+    const leadIds = (leadHits ?? []).map((r) => r.id);
+    const contactIds = (contactHits ?? []).map((r) => r.id);
+    const match = [
+      leadIds.length ? `lead_id.in.(${leadIds.join(",")})` : null,
+      contactIds.length ? `contact_id.in.(${contactIds.join(",")})` : null,
+    ]
+      .filter(Boolean)
+      .join(",");
+    if (match) {
+      q = q.or(match);
+      wq = wq.or(match);
+    } else {
+      q = q.eq("id", "00000000-0000-0000-0000-000000000000");
+      wq = wq.eq("id", "00000000-0000-0000-0000-000000000000");
+    }
   }
   if (sp.status && APPOINTMENT_STATUSES.some((s) => s.value === sp.status)) q = q.eq("status", sp.status);
 
@@ -130,13 +155,13 @@ async function Appointments({ params, searchParams }: Props) {
           </>
         }
         search={
-          <FilterBar keep={["date"]} filters={filterDefs} />
+          <FilterBar keep={["date", "q"]} filters={filterDefs} live placeholder="Search name, phone or email…" />
         }
       />
-      <ActiveFilters filters={filterDefs} keep={["date"]} className="mb-3 flex-wrap" />
+      <ActiveFilters filters={filterDefs} keep={["date", "q"]} className="mb-3 flex-wrap" />
       <DayStrip selected={selected} today={today} marked={marked} />
       <AppointmentsTable
-        key={[selected, sp.branch, sp.status, sp.assigned].join("|")}
+        key={[selected, sp.q, sp.branch, sp.status, sp.assigned].join("|")}
         slug={slug}
         tz={tz}
         canDelete={ctx.canDelete}

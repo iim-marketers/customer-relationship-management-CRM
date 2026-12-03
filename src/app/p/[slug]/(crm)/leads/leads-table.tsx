@@ -1,9 +1,10 @@
 "use client";
 
-import { RepeatIcon, SearchXIcon } from "lucide-react";
+import { InboxIcon, RepeatIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useNavTransition } from "@/components/crm/nav-transition";
+import { NoResults } from "@/components/crm/no-results";
 import { EmptyState } from "@/components/crm/panel";
 import { SortableHead } from "@/components/crm/sortable-head";
 import { TablePagination } from "@/components/crm/table-pagination";
@@ -60,12 +61,16 @@ export function LeadsTable({
   if (pending && leads.length === 0) return <TableSkeleton />;
   if (leads.length === 0)
     return (
-      <EmptyState icon={SearchXIcon} className="py-16">
-        <div className="font-medium text-foreground">No leads found</div>
-        <div className="mt-1">
-          Try removing a filter or widening the date range.
-        </div>
-      </EmptyState>
+      <NoResults
+        noun="leads"
+        filterKeys={["stage", "due", "branch", "assigned", "source", "service", "range"]}
+        keep={["view", "sort", "dir", "size"]}
+        empty={
+          <EmptyState icon={InboxIcon} title="No leads yet">
+            Add a lead or import a list to start building your pipeline.
+          </EmptyState>
+        }
+      />
     );
 
   const sortProps = { sort, pathname, searchParams };
