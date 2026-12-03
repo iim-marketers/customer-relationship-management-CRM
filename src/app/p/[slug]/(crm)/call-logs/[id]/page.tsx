@@ -15,6 +15,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CallBadge } from "@/components/crm/badges";
 import { EmptyState, Panel } from "@/components/crm/panel";
+import { PageCrumb } from "@/components/crm/page-crumb";
 import { PageHeader } from "@/components/crm/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -151,8 +152,8 @@ async function CallDetail({ params }: { params: Params }) {
 
   return (
     <>
+      <PageCrumb label={name} />
       <PageHeader
-        breadcrumbs={[{ label: "Call Logs", href: `${base}/call-logs` }]}
         title={name}
         description={
           <span className="flex flex-wrap items-center gap-x-3">
@@ -165,16 +166,18 @@ async function CallDetail({ params }: { params: Params }) {
             {lead ? (
               <Link
                 href={`${base}/leads/${lead.id}`}
-                className="text-info hover:underline"
+                title={`Open lead · ${lead.name}`}
+                className="rounded border border-info/30 bg-info/10 px-1 py-px text-[10px] leading-none font-medium text-info transition-colors hover:bg-info/20"
               >
-                Lead · {lead.name}
+                Lead
               </Link>
             ) : contact ? (
               <Link
                 href={`${base}/contacts/${contact.id}`}
-                className="text-info hover:underline"
+                title={`Open ${singular.toLowerCase()} · ${contact.name}`}
+                className="rounded border border-success/30 bg-success/10 px-1 py-px text-[10px] leading-none font-medium text-success transition-colors hover:bg-success/20"
               >
-                {singular} · {contact.name}
+                {singular}
               </Link>
             ) : (
               <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-px text-[10px] leading-none font-medium text-amber-600 dark:text-amber-400">

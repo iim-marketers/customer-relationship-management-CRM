@@ -21,6 +21,7 @@ import { CallBadge } from "@/components/crm/badges";
 import { AppointmentDialog } from "@/components/crm/dialogs/appointment-dialog";
 import { LeadFormDialog } from "@/components/crm/dialogs/lead-form-dialog";
 import { TaskDialog } from "@/components/crm/dialogs/task-dialog";
+import { PageCrumb } from "@/components/crm/page-crumb";
 import { PageHeader } from "@/components/crm/page-header";
 import { Panel } from "@/components/crm/panel";
 import { Badge } from "@/components/ui/badge";
@@ -175,7 +176,12 @@ async function LeadDetail({ params }: Props) {
     ["Source", find(lookups.sources, lead.source_id) ?? "—"],
     ["Service", find(lookups.services, lead.service_id) ?? "—"],
     ...(lookups.multiBranch
-      ? [["Branch", find(lookups.branches, lead.branch_id) ?? "—"] as [string, React.ReactNode]]
+      ? [
+          ["Branch", find(lookups.branches, lead.branch_id) ?? "—"] as [
+            string,
+            React.ReactNode,
+          ],
+        ]
       : []),
   ];
 
@@ -230,8 +236,9 @@ async function LeadDetail({ params }: Props) {
 
   return (
     <>
+      <PageCrumb label={lead.name} />
       <PageHeader
-        breadcrumbs={[{ label: "Pipeline", href: `${base}/leads` }]}
+        // breadcrumbs={[{ label: "Pipeline", href: `${base}/leads` }]}
         title={lead.name}
         description={
           <>
@@ -345,70 +352,72 @@ async function LeadDetail({ params }: Props) {
               </CenteredTabsList>
             </div>
 
-            {lookups.stages.filter((_, i) => viewable(i)).map((s) => {
-              const isCurrent = s.id === lead.stage_id;
-              const stageVisits = visits
-                .filter((v) => v.stageId === s.id)
-                .reverse();
-              return (
-                <TabsContent key={s.id} value={s.id} className="p-5">
-                  {isCurrent && (
-                    <div className="mb-6">
-                      <NoteComposer
-                        slug={slug}
-                        leadId={lead.id}
-                        enquiry={
-                          lead.contact_id
-                            ? undefined
-                            : {
-                                sources: lookups.sources,
-                                sourceId: lead.source_id,
-                              }
-                        }
-                      />
-                    </div>
-                  )}
-                  {stageVisits.length === 0 ? (
-                    <p className="py-16 text-center text-sm text-muted-foreground">
-                      This lead skipped the {s.name} stage.
-                    </p>
-                  ) : (
-                    <div className="space-y-8">
-                      {stageVisits.map((v) => {
-                        const items = messages.filter(
-                          (m) => m.at >= v.from && m.at <= (v.to ?? nowIso),
-                        );
-                        return (
-                          <section key={v.from}>
-                            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 border-b pb-2">
-                              <h3 className="text-sm font-medium">
-                                {fmt.dateTime(v.from, tz)} –{" "}
-                                {v.to ? fmt.dateTime(v.to, tz) : "now"}
-                              </h3>
-                              <span className="text-xs text-muted-foreground">
-                                {v.to ? "Spent " : "In stage for "}
-                                {span(v.from, v.to ?? nowIso)}
-                              </span>
-                            </div>
-                            {items.length === 0 ? (
-                              <p className="py-4 text-sm text-muted-foreground">
-                                Nothing was logged during this time.
-                              </p>
-                            ) : (
-                              <ol className="space-y-3">
-                                {items.map((m) => (
-                                  <ActivityItem key={m.id} m={m} tz={tz} />
-                                ))}
-                              </ol>
-                            )}
-                          </section>
-                        );
-                      })}
-                    </div>
-                  )}
-                </TabsContent>
-              );
-            })}
+            {lookups.stages
+              .filter((_, i) => viewable(i))
+              .map((s) => {
+                const isCurrent = s.id === lead.stage_id;
+                const stageVisits = visits
+                  .filter((v) => v.stageId === s.id)
+                  .reverse();
+                return (
+                  <TabsContent key={s.id} value={s.id} className="p-5">
+                    {isCurrent && (
+                      <div className="mb-6">
+                        <NoteComposer
+                          slug={slug}
+                          leadId={lead.id}
+                          enquiry={
+                            lead.contact_id
+                              ? undefined
+                              : {
+                                  sources: lookups.sources,
+                                  sourceId: lead.source_id,
+                                }
+                          }
+                        />
+                      </div>
+                    )}
+                    {stageVisits.length === 0 ? (
+                      <p className="py-16 text-center text-sm text-muted-foreground">
+                        This lead skipped the {s.name} stage.
+                      </p>
+                    ) : (
+                      <div className="space-y-8">
+                        {stageVisits.map((v) => {
+                          const items = messages.filter(
+                            (m) => m.at >= v.from && m.at <= (v.to ?? nowIso),
+                          );
+                          return (
+                            <section key={v.from}>
+                              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 border-b pb-2">
+                                <h3 className="text-sm font-medium">
+                                  {fmt.dateTime(v.from, tz)} –{" "}
+                                  {v.to ? fmt.dateTime(v.to, tz) : "now"}
+                                </h3>
+                                <span className="text-xs text-muted-foreground">
+                                  {v.to ? "Spent " : "In stage for "}
+                                  {span(v.from, v.to ?? nowIso)}
+                                </span>
+                              </div>
+                              {items.length === 0 ? (
+                                <p className="py-4 text-sm text-muted-foreground">
+                                  Nothing was logged during this time.
+                                </p>
+                              ) : (
+                                <ol className="space-y-3">
+                                  {items.map((m) => (
+                                    <ActivityItem key={m.id} m={m} tz={tz} />
+                                  ))}
+                                </ol>
+                              )}
+                            </section>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </TabsContent>
+                );
+              })}
           </ResettingTabs>
         </Panel>
 
@@ -591,7 +600,11 @@ async function LeadDetail({ params }: Props) {
                           <p className="mt-0.5 truncate text-xs text-muted-foreground">
                             {fmt.dateTime(c.called_at, tz)}
                           </p>
-                          {c.remarks && <p className="mt-1 line-clamp-2 text-xs whitespace-pre-wrap">{c.remarks}</p>}
+                          {c.remarks && (
+                            <p className="mt-1 line-clamp-2 text-xs whitespace-pre-wrap">
+                              {c.remarks}
+                            </p>
+                          )}
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           <CallBadge status={c.status} />
