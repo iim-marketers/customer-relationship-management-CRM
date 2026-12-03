@@ -14,13 +14,29 @@ import { SortableHead } from "@/components/crm/sortable-head";
 import { EmptyState } from "@/components/crm/panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { fmt, RANGE_OPTIONS, resolveRange } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
-import { cleanSearchTerm, contactSearchFilter, MIN_SEARCH_LENGTH } from "@/lib/search";
+import {
+  cleanSearchTerm,
+  contactSearchFilter,
+  MIN_SEARCH_LENGTH,
+} from "@/lib/search";
 import type { Contact } from "@/lib/types";
 import { ContactFormDialog } from "./contact-form-dialog";
-import { ContactsBody, ContactsRows, ContactsTableSkeleton, HideWhileLoading } from "./contacts-loading";
+import {
+  ContactsBody,
+  ContactsRows,
+  ContactsTableSkeleton,
+  HideWhileLoading,
+} from "./contacts-loading";
 import { singularOf } from "./labels";
 
 export const metadata: Metadata = { title: "Records" };
@@ -30,7 +46,13 @@ const CONTACT_SORTS = ["name", "phone", "created"] as const;
 
 type Search = Promise<Record<string, string | undefined>>;
 
-export default function ContactsPage({ params, searchParams }: { params: Params; searchParams: Search }) {
+export default function ContactsPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: Search;
+}) {
   return (
     <Suspense
       fallback={
@@ -45,7 +67,13 @@ export default function ContactsPage({ params, searchParams }: { params: Params;
   );
 }
 
-async function Contacts({ params, searchParams }: { params: Params; searchParams: Search }) {
+async function Contacts({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: Search;
+}) {
   const { slug } = await params;
   const sp = await searchParams;
   const ctx = await getProjectContext(slug);
@@ -54,15 +82,20 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
   const range = resolveRange(sp.range, ctx.tz, new Date());
   const { page, size, from, to } = pageWindow(sp);
   const sort = parseSort(sp, CONTACT_SORTS, { key: "created", dir: "desc" });
-  const sortColumn = { name: "name", phone: "phone", created: "created_at" }[sort.key];
+  const sortColumn = { name: "name", phone: "phone", created: "created_at" }[
+    sort.key
+  ];
   const label = ctx.project.contact_label;
   const singular = singularOf(label);
 
   let query = ctx.supabase
     .from("contacts")
-    .select("id, name, phone, email, branch_id, service_id, source_id, assigned_to, notes, created_at, appointments(count)", {
-      count: "exact",
-    })
+    .select(
+      "id, name, phone, email, branch_id, service_id, source_id, assigned_to, notes, created_at, appointments(count)",
+      {
+        count: "exact",
+      },
+    )
     .eq("project_id", ctx.project.id)
     .order(sortColumn, { ascending: sort.ascending, nullsFirst: false })
     .order("id")
@@ -77,26 +110,64 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
   if (range.to) query = query.lt("created_at", range.to.toISOString());
 
   const { data, count, error } = await query;
-  const rows = (data ?? []) as unknown as (Contact & { appointments: { count: number }[] })[];
+  const rows = (data ?? []) as unknown as (Contact & {
+    appointments: { count: number }[];
+  })[];
   const total = count ?? 0;
   const base = `/p/${slug}`;
-  const sortProps = { sort: { key: sort.key, dir: sort.dir }, pathname: `${base}/contacts`, searchParams: sp };
-  const nameOf = <T extends { id: string; name: string }>(list: T[], id: string | null) => list.find((x) => x.id === id)?.name;
+  const sortProps = {
+    sort: { key: sort.key, dir: sort.dir },
+    pathname: `${base}/contacts`,
+    searchParams: sp,
+  };
+  const nameOf = <T extends { id: string; name: string }>(
+    list: T[],
+    id: string | null,
+  ) => list.find((x) => x.id === id)?.name;
 
   const filters = [
     ...(lookups.multiBranch
-      ? [{ key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) }]
+      ? [
+          {
+            key: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            options: lookups.branches.map((b) => ({
+              value: b.id,
+              label: b.name,
+            })),
+          },
+        ]
       : []),
-    { key: "assigned", label: "Assigned to", allLabel: "Everyone", options: lookups.members.map((m) => ({ value: m.user_id, label: m.profile?.full_name || m.profile?.email || "Unknown" })) },
-    { key: "service", label: "Service", allLabel: "All services", options: lookups.services.map((s) => ({ value: s.id, label: s.name })) },
-    { key: "range", label: "Date range", allLabel: "All time", options: RANGE_OPTIONS.filter((o) => o.value !== "all").map((o) => ({ ...o })) },
+    {
+      key: "assigned",
+      label: "Assigned to",
+      allLabel: "Everyone",
+      options: lookups.members.map((m) => ({
+        value: m.user_id,
+        label: m.profile?.full_name || m.profile?.email || "Unknown",
+      })),
+    },
+    {
+      key: "service",
+      label: "Service",
+      allLabel: "All services",
+      options: lookups.services.map((s) => ({ value: s.id, label: s.name })),
+    },
+    {
+      key: "range",
+      label: "Date range",
+      allLabel: "All time",
+      options: RANGE_OPTIONS.filter((o) => o.value !== "all").map((o) => ({
+        ...o,
+      })),
+    },
   ];
 
   return (
     <NavTransitionProvider>
       <PageHeader
         title={`${singular} Records`}
-        description={`${total} ${total === 1 ? singular.toLowerCase() : label.toLowerCase()}`}
         actions={
           <ContactFormDialog
             slug={slug}
@@ -109,13 +180,26 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
             }
           />
         }
-        search={<FilterBar filters={filters} keep={["q"]} live placeholder="Search name, phone or email…" />}
+        search={
+          <FilterBar
+            filters={filters}
+            keep={["q"]}
+            live
+            placeholder="Search name, phone or email…"
+          />
+        }
       />
-      <ActiveFilters filters={filters} keep={["q"]} className="-mt-1 mb-4 flex-wrap" />
+      <ActiveFilters
+        filters={filters}
+        keep={["q"]}
+        className="-mt-1 mb-4 flex-wrap"
+      />
 
       <ContactsBody empty={rows.length === 0} showBranch={lookups.multiBranch}>
         {error ? (
-          <EmptyState>Couldn&apos;t load {label.toLowerCase()}. {dbError(error)}</EmptyState>
+          <EmptyState>
+            Couldn&apos;t load {label.toLowerCase()}. {dbError(error)}
+          </EmptyState>
         ) : rows.length === 0 ? (
           <EmptyState>
             {searching || sp.branch || sp.assigned || sp.service || sp.range
@@ -127,13 +211,24 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
             <Table>
               <TableHeader>
                 <TableRow className="text-[11px] tracking-wider uppercase">
-                  <SortableHead label={singular} sortKey="name" className="pl-4" {...sortProps} />
+                  <SortableHead
+                    label={singular}
+                    sortKey="name"
+                    className="pl-4"
+                    {...sortProps}
+                  />
                   <SortableHead label="Phone" sortKey="phone" {...sortProps} />
                   {lookups.multiBranch && <TableHead>Branch</TableHead>}
                   <TableHead>Assigned to</TableHead>
                   <TableHead>Service</TableHead>
                   <TableHead className="text-right">Appointments</TableHead>
-                  <SortableHead label="Since" sortKey="created" firstDir="desc" className="pr-4" {...sortProps} />
+                  <SortableHead
+                    label="Since"
+                    sortKey="created"
+                    firstDir="desc"
+                    className="pr-4"
+                    {...sortProps}
+                  />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -141,24 +236,50 @@ async function Contacts({ params, searchParams }: { params: Params; searchParams
                   {rows.map((c) => (
                     <TableRow key={c.id}>
                       <TableCell className="max-w-56 truncate pl-4 font-medium">
-                        <Link href={`${base}/contacts/${c.id}`} className="text-info hover:underline">
+                        <Link
+                          href={`${base}/contacts/${c.id}`}
+                          className="text-info hover:underline"
+                        >
                           {c.name}
                         </Link>
                       </TableCell>
-                      <TableCell className="font-mono text-xs whitespace-nowrap">{c.phone ?? "—"}</TableCell>
-                      {lookups.multiBranch && <TableCell className="max-w-44 truncate">{nameOf(lookups.branches, c.branch_id) ?? "—"}</TableCell>}
-                      <TableCell className="max-w-40 truncate">{lookups.memberName(c.assigned_to)}</TableCell>
-                      <TableCell className="max-w-48 truncate">{nameOf(lookups.services, c.service_id) ?? "Not set"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{c.appointments?.[0]?.count ?? 0}</TableCell>
-                      <TableCell className="pr-4 whitespace-nowrap text-muted-foreground">{fmt.date(c.created_at, ctx.tz)}</TableCell>
+                      <TableCell className="font-mono text-xs whitespace-nowrap">
+                        {c.phone ?? "—"}
+                      </TableCell>
+                      {lookups.multiBranch && (
+                        <TableCell className="max-w-44 truncate">
+                          {nameOf(lookups.branches, c.branch_id) ?? "—"}
+                        </TableCell>
+                      )}
+                      <TableCell className="max-w-40 truncate">
+                        {lookups.memberName(c.assigned_to)}
+                      </TableCell>
+                      <TableCell className="max-w-48 truncate">
+                        {nameOf(lookups.services, c.service_id) ?? "Not set"}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {c.appointments?.[0]?.count ?? 0}
+                      </TableCell>
+                      <TableCell className="pr-4 whitespace-nowrap text-muted-foreground">
+                        {fmt.date(c.created_at, ctx.tz)}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </ContactsRows>
               </TableBody>
             </Table>
-            <HideWhileLoading>
-              <TablePagination pathname={`${base}/contacts`} searchParams={sp} page={page} size={size} total={total} noun={label.toLowerCase()} />
-            </HideWhileLoading>
+            {total > 10 && (
+              <HideWhileLoading>
+                <TablePagination
+                  pathname={`${base}/contacts`}
+                  searchParams={sp}
+                  page={page}
+                  size={size}
+                  total={total}
+                  noun={label.toLowerCase()}
+                />
+              </HideWhileLoading>
+            )}
           </div>
         )}
       </ContactsBody>
