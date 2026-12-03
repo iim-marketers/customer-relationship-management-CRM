@@ -18,7 +18,7 @@ const NAME_WIDTHS = ["w-24", "w-32", "w-28", "w-20", "w-36", "w-24", "w-28", "w-
 
 export function SkeletonRows() {
   const [ref, count] = useFitCount<HTMLTableRowElement>("viewport");
-  return Array.from({ length: count }).map((_, i) => (
+  return Array.from({ length: Math.max(1, count - 1) }).map((_, i) => (
     <TableRow key={i} ref={i === 0 ? ref : undefined} aria-hidden className="hover:bg-transparent">
       <TableCell className="py-2.5 pl-4">
         <Skeleton className={`h-3.5 ${NAME_WIDTHS[i % NAME_WIDTHS.length]}`} />
