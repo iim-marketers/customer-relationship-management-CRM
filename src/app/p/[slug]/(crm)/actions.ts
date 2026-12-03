@@ -498,7 +498,7 @@ export async function deleteAppointment(slug: string, appointmentId: string) {
 }
 
 export async function createCallLog(slug: string, formData: FormData) {
-  return run(async () => {
+  return run<{ id: string }>(async () => {
     const ctx = await authorizeProject(slug);
     const phone = str(formData.get("phone"));
     if (!phone) return { ok: false, error: "Phone number is required" };
@@ -519,7 +519,7 @@ export async function createCallLog(slug: string, formData: FormData) {
     }
     const recordingUrl = str(formData.get("recording_url"));
     if (recordingUrl && !/^https?:\/\//i.test(recordingUrl)) return { ok: false, error: "Recording link must start with http:// or https://" };
-    const { error } = await ctx.supabase.from("call_logs").insert({
+    const { data: created, error } = await ctx.supabase.from("call_logs").insert({
       project_id: ctx.project.id,
       phone,
       contact_name: str(formData.get("contact_name")) ?? contact?.name ?? lead?.name ?? null,
@@ -535,7 +535,7 @@ export async function createCallLog(slug: string, formData: FormData) {
       recording_path: recordingPath,
       remarks,
       called_at: wallToIso(formData.get("called_at"), ctx.tz) ?? new Date().toISOString(),
-    });
+    }).select("id").single();
     if (error) return { ok: false, error: dbError(error) };
     if (lead) {
       const label = `${status === "answered" ? "Call" : `Call (${status})`} logged`;
@@ -551,7 +551,7 @@ export async function createCallLog(slug: string, formData: FormData) {
           .lte("follow_up_at", new Date().toISOString());
       }
     }
-    return { ok: true, message: "Call logged" };
+    return { ok: true, data: { id: created.id }, message: "Call logged" };
   });
 }
 
@@ -560,7 +560,7 @@ export async function createLeadFromCall(slug: string, callId: string) {
     const ctx = await authorizeProject(slug);
     const { data: call, error } = await ctx.supabase
       .from("call_logs")
-      .select("id, phone, contact_name, branch_id")
+      .select("id, phone, phone_key, contact_name, branch_id")
       .eq("id", callId)
       .eq("project_id", ctx.project.id)
       .single();
@@ -576,6 +576,14 @@ export async function createLeadFromCall(slug: string, callId: string) {
     if (e2) return { ok: false, error: dbError(e2) };
     const lead = data as { id: string; repeat: boolean };
     await ctx.supabase.from("call_logs").update({ lead_id: lead.id }).eq("id", callId);
+    if (call.phone_key && call.phone_key.length >= 7) {
+      await ctx.supabase
+        .from("call_logs")
+        .update({ lead_id: lead.id })
+        .eq("project_id", ctx.project.id)
+        .eq("phone_key", call.phone_key)
+        .is("lead_id", null);
+    }
     return { ok: true, data: { id: lead.id }, message: lead.repeat ? "Linked to existing lead" : "Lead created" };
   });
 }

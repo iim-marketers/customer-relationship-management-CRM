@@ -2,6 +2,7 @@
 
 import { FileAudioIcon, Loader2Icon, UploadIcon, XIcon } from "lucide-react";
 import { storageError } from "@/lib/errors";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { createCallLog } from "@/app/p/[slug]/(crm)/actions";
@@ -26,12 +27,20 @@ import { cn } from "@/lib/utils";
 
 type Recording = { path: string; name: string; size: number };
 
+export type RepeatCallDefaults = {
+  phone: string;
+  contact_name: string | null;
+  handled_by: string | null;
+  branch_id: string | null;
+};
+
 export function CallLogDialog({
   slug,
   projectId,
   lookups,
   tz,
   defaultWhen,
+  repeat,
   trigger,
 }: {
   slug: string;
@@ -39,8 +48,10 @@ export function CallLogDialog({
   lookups: ClientLookups;
   tz: string;
   defaultWhen: string;
+  repeat?: RepeatCallDefaults;
   trigger: React.ReactNode;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -63,19 +74,21 @@ export function CallLogDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Log call</DialogTitle>
+          <DialogTitle>{repeat ? "Log another call" : "Log call"}</DialogTitle>
           <DialogDescription>
-            Calls are linked automatically to a lead or record with the same
-            phone number.
+            {repeat
+              ? `Adds a new entry to ${repeat.contact_name || repeat.phone}'s call history.`
+              : "Calls are linked automatically to a lead or record with the same phone number."}
           </DialogDescription>
         </DialogHeader>
         <form
           onSubmit={onSubmitForm((fd) =>
             run(
               () => createCallLog(slug, fd),
-              () => {
+              (r) => {
                 setRecording(null);
                 setOpen(false);
+                if (repeat && r.data?.id) router.replace(`/p/${slug}/call-logs/${r.data.id}`);
               },
             ),
           )}
@@ -87,11 +100,15 @@ export function CallLogDialog({
             type="tel"
             required
             placeholder="e.g., 9876543210"
+            defaultValue={repeat?.phone}
+            readOnly={!!repeat}
+            className={repeat ? "[&_input]:bg-muted/50 [&_input]:text-muted-foreground" : undefined}
           />
           <TextField
             label="Contact name"
             name="contact_name"
             placeholder="e.g., John Doe"
+            defaultValue={repeat?.contact_name ?? undefined}
           />
           <SelectField
             label="Type"
@@ -100,7 +117,7 @@ export function CallLogDialog({
               { value: "incoming", label: "Incoming" },
               { value: "outgoing", label: "Outgoing" },
             ]}
-            defaultValue="incoming"
+            defaultValue={repeat ? "outgoing" : "incoming"}
           />
           <SelectField
             label="Status"
@@ -145,13 +162,14 @@ export function CallLogDialog({
             label="Handled by"
             name="handled_by"
             placeholder="Agent name or number"
+            defaultValue={repeat?.handled_by ?? undefined}
           />
           <TextField
             label="Agent status"
             name="agent_status"
             placeholder="e.g. Connected, Drop"
           />
-          <BranchField lookups={lookups} value={lookups.soleBranchId} />
+          <BranchField lookups={lookups} value={repeat?.branch_id ?? lookups.soleBranchId} />
           <RecordingField
             projectId={projectId}
             value={recording}
