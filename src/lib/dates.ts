@@ -30,7 +30,6 @@ export function zonedToUtc(wall: string, timeZone: string): Date {
   const [d, t = "00:00"] = wall.split("T");
   const guess = new Date(`${d}T${t.length === 5 ? `${t}:00` : t}Z`);
   const first = new Date(guess.getTime() - offsetMs(guess, timeZone));
-  // Second pass handles DST transitions.
   return new Date(guess.getTime() - offsetMs(first, timeZone));
 }
 
