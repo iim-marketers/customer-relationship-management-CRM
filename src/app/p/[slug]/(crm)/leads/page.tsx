@@ -14,7 +14,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LeadFormDialog } from "@/components/crm/dialogs/lead-form-dialog";
 import { LeadImportDialog } from "@/components/crm/dialogs/lead-import-dialog";
-import { NavLink, NavTransitionProvider } from "@/components/crm/nav-transition";
+import { NavTransitionProvider } from "@/components/crm/nav-transition";
 import {
   ActiveFilters,
   FilterBar,
@@ -42,6 +42,7 @@ import { parseSort } from "@/lib/sorting";
 import { cn, findStage, stageSlug } from "@/lib/utils";
 import { LeadsKanban } from "./leads-kanban";
 import { LeadsBody, TableSkeleton } from "./leads-loading";
+import { QuickFilterChip } from "./quick-filter-chip";
 import { LeadsTable } from "./leads-table";
 
 export const metadata: Metadata = { title: "Leads" };
@@ -314,44 +315,16 @@ async function Leads({ params, searchParams }: Props) {
 
   const [overdue, dueToday, noFollowUp, unassigned] = await counts;
   const quick = [
+    { ...DUE_OPTIONS[0], param: "due", n: overdue },
+    { ...DUE_OPTIONS[1], param: "due", n: dueToday },
+    { ...DUE_OPTIONS[2], param: "due", n: noFollowUp },
     {
-      ...DUE_OPTIONS[0],
-      n: overdue,
-      active: sp.due === "overdue",
-      href: qs({
-        due: sp.due === "overdue" ? undefined : "overdue",
-        page: undefined,
-      }),
-    },
-    {
-      ...DUE_OPTIONS[1],
-      n: dueToday,
-      active: sp.due === "today",
-      href: qs({
-        due: sp.due === "today" ? undefined : "today",
-        page: undefined,
-      }),
-    },
-    {
-      ...DUE_OPTIONS[2],
-      n: noFollowUp,
-      active: sp.due === "none",
-      href: qs({
-        due: sp.due === "none" ? undefined : "none",
-        page: undefined,
-      }),
-    },
-    {
-      value: "unassigned",
+      value: "none",
       label: "Unassigned",
       icon: UserRoundXIcon,
       tone: "text-muted-foreground",
+      param: "assigned",
       n: unassigned,
-      active: sp.assigned === "none",
-      href: qs({
-        assigned: sp.assigned === "none" ? undefined : "none",
-        page: undefined,
-      }),
     },
   ];
 
@@ -395,32 +368,16 @@ async function Leads({ params, searchParams }: Props) {
         className="-mx-3 mb-3 flex gap-2 overflow-x-auto px-3 sm:-mx-4 sm:px-4 lg:-mx-6 lg:px-6"
       >
         {quick.map((c) => (
-          <NavLink
-            key={c.value}
-            href={c.href}
-            scroll={false}
-            aria-pressed={c.active}
-            className={cn(
-              "flex h-7 shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 text-xs font-medium text-foreground/80 shadow-xs transition hover:border-primary/40 hover:text-foreground",
-              c.active &&
-                "border-primary bg-primary/10 text-primary hover:border-primary hover:text-primary",
-            )}
-          >
-            <c.icon className={cn("size-3.5", !c.active && c.tone)} />
-            {c.label}
-            <span
-              className={cn(
-                "rounded-full bg-muted px-1.5 text-[11px] font-semibold tabular-nums",
-                c.active && "bg-primary text-primary-foreground",
-                !c.active &&
-                  c.n > 0 &&
-                  c.value === "overdue" &&
-                  "bg-destructive/12 text-destructive",
-              )}
-            >
-              {c.n.toLocaleString("en-IN")}
-            </span>
-          </NavLink>
+          <QuickFilterChip
+            key={`${c.param}-${c.value}`}
+            param={c.param}
+            value={c.value}
+            label={c.label}
+            count={c.n}
+            tone={c.tone}
+            urgent={c.param === "due" && c.value === "overdue"}
+            icon={<c.icon className="size-3.5" />}
+          />
         ))}
         <ActiveFilters
           filters={filterDefs}

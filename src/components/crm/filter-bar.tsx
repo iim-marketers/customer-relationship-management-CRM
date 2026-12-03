@@ -1,9 +1,8 @@
 "use client";
 
 import { ChevronDownIcon, FilterIcon, Loader2Icon, SearchIcon, XIcon } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useOptimistic, useRef } from "react";
-import { useNavTransition } from "@/components/crm/nav-transition";
+import { useFilterParams } from "@/components/crm/filter-params";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MIN_SEARCH_LENGTH } from "@/lib/search";
@@ -17,30 +16,23 @@ export type FilterDef = {
 };
 
 function useFilters(filters: FilterDef[], keep: string[]) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const [, start] = useNavTransition();
+  const { params, navigate: go, pathname, router } = useFilterParams();
   const [pending, setPending] = useOptimistic(false);
 
-  const navigate = (url: string) =>
-    start(() => {
-      setPending(true);
-      router.replace(url, { scroll: false });
-    });
+  const navigate = (next: URLSearchParams) => go(next, () => setPending(true));
 
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(params);
     if (value === "all") next.delete(key);
     else next.set(key, value);
     next.delete("page");
-    navigate(`${pathname}?${next}`);
+    navigate(next);
   };
 
   const reset = () => {
     const next = new URLSearchParams();
     keep.forEach((k) => params.get(k) && next.set(k, params.get(k)!));
-    navigate(`${pathname}${next.size ? `?${next}` : ""}`);
+    navigate(next);
   };
 
   const facets = filters.flatMap((f) => {
@@ -53,10 +45,7 @@ function useFilters(filters: FilterDef[], keep: string[]) {
 }
 
 function useLiveSearch() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const [, start] = useNavTransition();
+  const { params, navigate } = useFilterParams();
   const [searching, setSearching] = useOptimistic(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -78,10 +67,7 @@ function useLiveSearch() {
     if (nextQ) next.set("q", nextQ);
     else next.delete("q");
     next.delete("page");
-    start(() => {
-      setSearching(true);
-      router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
-    });
+    navigate(next, () => setSearching(true));
   };
 
   const schedule = (raw: string) => {
