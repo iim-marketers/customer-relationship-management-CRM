@@ -101,7 +101,6 @@ export function LeadsTable({
               label="Created"
               sortKey="created"
               firstDir="desc"
-              align="right"
               className="text-right"
               {...sortProps}
             />
@@ -115,9 +114,6 @@ export function LeadsTable({
             const href = `/p/${slug}/leads/${l.id}`;
             const source = lookups.sources.find((s) => s.id === l.source_id);
             const member = lookups.members.find((m) => m.id === l.assigned_to);
-            const service = lookups.services.find(
-              (s) => s.id === l.service_id,
-            )?.name;
             const branch = lookups.branches.find(
               (b) => b.id === l.branch_id,
             )?.name;

@@ -27,9 +27,9 @@ export function BreakdownTable({ rows, label, noun }: { rows: BreakdownRow[]; la
         <TableHeader>
           <TableRow className="text-[11px] tracking-wider uppercase">
             <SortableHead label={label} sortKey="name" className="pl-4" {...sortProps} />
-            <SortableHead label="Leads" sortKey="count" firstDir="desc" align="right" className="text-right" {...sortProps} />
-            <SortableHead label="Converted" sortKey="converted" firstDir="desc" align="right" className="text-right" {...sortProps} />
-            <SortableHead label="Conv. %" sortKey="rate" firstDir="desc" align="right" className="pr-4 text-right" {...sortProps} />
+            <SortableHead label="Leads" sortKey="count" firstDir="desc" className="text-right" {...sortProps} />
+            <SortableHead label="Converted" sortKey="converted" firstDir="desc" className="text-right" {...sortProps} />
+            <SortableHead label="Conv. %" sortKey="rate" firstDir="desc" className="pr-4 text-right" {...sortProps} />
           </TableRow>
         </TableHeader>
         <TableBody>

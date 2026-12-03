@@ -10,7 +10,6 @@ import {
   PhoneOutgoingIcon,
   PlayIcon,
   RotateCwIcon,
-  SearchXIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -18,6 +17,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CallBadge } from "@/components/crm/badges";
 import { ActiveFilters, FilterBar } from "@/components/crm/filter-bar";
+import { NavTransitionProvider } from "@/components/crm/nav-transition";
+import { NoResults } from "@/components/crm/no-results";
 import { PageHeader } from "@/components/crm/page-header";
 import { TablePagination } from "@/components/crm/table-pagination";
 import { SortableHead } from "@/components/crm/sortable-head";
@@ -29,8 +30,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { fmt, formatDuration, RANGE_OPTIONS, resolveRange, toZonedInput } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
 import { recordingLinks } from "@/lib/recordings";
+import { MIN_SEARCH_LENGTH, callSearchFilter, cleanSearchTerm, contactSearchFilter } from "@/lib/search";
 import type { CallLog } from "@/lib/types";
 import { CallLogDialog } from "./call-log-dialog";
+import { CallsBody, CallsRows, CallsTableSkeleton, HideWhileLoading } from "./call-logs-loading";
 import { CallRowActions } from "./call-row-actions";
 
 export const metadata: Metadata = { title: "Call Logs" };
@@ -41,10 +44,18 @@ type Search = Promise<Record<string, string | undefined>>;
 const CALL_SORTS = ["contact", "type", "status", "handled", "duration", "date"] as const;
 const STATUSES = ["answered", "missed", "busy", "failed"] as const;
 const DIRECTIONS = ["incoming", "outgoing"] as const;
+const CALL_FILTER_KEYS = ["status", "direction", "branch", "range"];
 
 export default function CallLogsPage({ params, searchParams }: { params: Params; searchParams: Search }) {
   return (
-    <Suspense fallback={<TableSkeleton />}>
+    <Suspense
+      fallback={
+        <div className="space-y-4 pt-3">
+          <Skeleton className="h-10 w-64" />
+          <CallsTableSkeleton />
+        </div>
+      }
+    >
       <CallLogs params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -77,6 +88,21 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   if (sp.branch) query = query.eq("branch_id", sp.branch);
   if (range.from) query = query.gte("called_at", range.from.toISOString());
   if (range.to) query = query.lt("called_at", range.to.toISOString());
+  const term = cleanSearchTerm(sp.q);
+  if (term.length >= MIN_SEARCH_LENGTH) {
+    const filter = contactSearchFilter(term);
+    const [{ data: leadHits }, { data: contactHits }] = await Promise.all([
+      ctx.supabase.from("leads").select("id").eq("project_id", ctx.project.id).or(filter).limit(200),
+      ctx.supabase.from("contacts").select("id").eq("project_id", ctx.project.id).or(filter).limit(200),
+    ]);
+    query = query.or(
+      callSearchFilter(
+        term,
+        (leadHits ?? []).map((r) => r.id),
+        (contactHits ?? []).map((r) => r.id),
+      ),
+    );
+  }
 
   const { data, count, error } = await query;
   const calls = (data ?? []) as CallLog[];
@@ -109,147 +135,138 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
       }
     />
   );
-  const filtered = Boolean(sp.status || sp.direction || sp.branch || sp.range);
 
   return (
-    <>
+    <NavTransitionProvider>
       <PageHeader
         title="Call Logs"
         description={`${total} ${total === 1 ? "call" : "calls"} · ${range.label}`}
         actions={logCall}
-        search={<FilterBar filters={filters} />}
+        search={<FilterBar filters={filters} keep={["q"]} live placeholder="Search name, phone or email…" />}
       />
-      <ActiveFilters filters={filters} className="-mt-1 mb-4 flex-wrap" />
+      <ActiveFilters filters={filters} keep={["q"]} className="-mt-1 mb-4 flex-wrap" />
 
-      {error ? (
-        <EmptyState
-          icon={TriangleAlertIcon}
-          tone="destructive"
-          title="Couldn't load calls"
-          action={
-            <Button variant="outline" asChild>
-              <Link href={`${base}/call-logs`}>
-                <RotateCwIcon /> Try again
-              </Link>
-            </Button>
-          }
-        >
-          {dbError(error)}
-        </EmptyState>
-      ) : calls.length === 0 && filtered ? (
-        <EmptyState
-          icon={SearchXIcon}
-          title="No calls match these filters"
-          action={
-            <Button variant="outline" asChild>
-              <Link href={`${base}/call-logs`}>Clear filters</Link>
-            </Button>
-          }
-        >
-          Try a different status, type{lookups.multiBranch ? ", branch" : ""} or date range.
-        </EmptyState>
-      ) : calls.length === 0 ? (
-        <EmptyState icon={PhoneIcon} title="No calls logged yet" action={logCall}>
-          Log a call to keep its recording and remarks in one place. Calls are linked automatically to the lead or {ctx.project.contact_label.toLowerCase().replace(/s$/, "")} with the same number.
-        </EmptyState>
-      ) : (
-        <div className="overflow-hidden rounded-lg border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <SortableHead label="Contact" sortKey="contact" className="pl-4" {...sortProps} />
-                <SortableHead label="Type" sortKey="type" {...sortProps} />
-                <SortableHead label="Status" sortKey="status" {...sortProps} />
-                <SortableHead label="Handled by" sortKey="handled" {...sortProps} />
-                {lookups.multiBranch && <TableHead>Branch</TableHead>}
-                <SortableHead label="Duration" sortKey="duration" firstDir="desc" align="right" className="text-right" {...sortProps} />
-                <SortableHead label="Date" sortKey="date" firstDir="desc" {...sortProps} />
-                <TableHead className="pr-4">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {calls.map((c) => {
-                const name = c.contact_name || c.phone;
-                const href = c.lead_id ? `${base}/leads/${c.lead_id}` : c.contact_id ? `${base}/contacts/${c.contact_id}` : null;
-                const DirectionIcon = c.direction === "incoming" ? PhoneIncomingIcon : PhoneOutgoingIcon;
-                const recording = recordings.get(c.id);
-                return (
-                  <TableRow key={c.id}>
-                    <TableCell className="max-w-56 py-2.5 pl-4">
-                      <div className="truncate font-medium">
-                        {href ? (
-                          <Link href={href} className="hover:underline">
-                            {name}
-                          </Link>
-                        ) : (
-                          name
-                        )}
-                      </div>
-                      {c.contact_name && <div className="text-xs text-muted-foreground tabular-nums">{c.phone}</div>}
-                    </TableCell>
-                    <TableCell>
-                      <span className="inline-flex items-center gap-1.5 capitalize">
-                        <DirectionIcon className="size-3.5 text-muted-foreground" />
-                        {c.direction}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <CallBadge status={c.status} />
-                    </TableCell>
-                    <TableCell className="max-w-44">
-                      <div className="truncate">{c.handled_by ?? "—"}</div>
-                      {c.agent_status && <div className="truncate text-xs text-muted-foreground capitalize">{c.agent_status.toLowerCase()}</div>}
-                    </TableCell>
-                    {lookups.multiBranch && <TableCell className="max-w-40 truncate text-muted-foreground">{branchName(c.branch_id)}</TableCell>}
-                    <TableCell className="text-right tabular-nums">{formatDuration(c.duration_seconds)}</TableCell>
-                    <TableCell className="text-muted-foreground">{fmt.dateTime(c.called_at, ctx.tz)}</TableCell>
-                    <TableCell className="pr-4">
-                      <div className="flex items-center justify-end gap-1">
-                        {c.remarks && (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button variant="ghost" size="icon-sm" aria-label="Remarks">
-                                <MessageSquareTextIcon />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent className="max-w-72 whitespace-pre-wrap">{c.remarks}</TooltipContent>
-                          </Tooltip>
-                        )}
-                        {recording && (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button variant="ghost" size="icon-sm" asChild>
-                                <a href={recording} target="_blank" rel="noopener noreferrer" aria-label="Play recording">
-                                  <PlayIcon />
-                                </a>
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Play recording</TooltipContent>
-                          </Tooltip>
-                        )}
-                        <CallRowActions slug={slug} callId={c.id} hasLead={Boolean(c.lead_id)} canDelete={ctx.canDelete} />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-          <TablePagination pathname={`${base}/call-logs`} searchParams={sp} page={page} size={size} total={total} noun="calls" />
-        </div>
-      )}
-    </>
-  );
-}
-
-function TableSkeleton() {
-  return (
-    <div className="space-y-4 pt-3">
-      <Skeleton className="h-8 w-48" />
-      <Skeleton className="h-20 rounded-lg" />
-      <Skeleton className="h-96 rounded-lg" />
-    </div>
+      <CallsBody empty={calls.length === 0} showBranch={lookups.multiBranch}>
+        {error ? (
+          <EmptyState
+            icon={TriangleAlertIcon}
+            tone="destructive"
+            title="Couldn't load calls"
+            action={
+              <Button variant="outline" asChild>
+                <Link href={`${base}/call-logs`}>
+                  <RotateCwIcon /> Try again
+                </Link>
+              </Button>
+            }
+          >
+            {dbError(error)}
+          </EmptyState>
+        ) : calls.length === 0 ? (
+          <NoResults
+            noun="calls"
+            filterKeys={CALL_FILTER_KEYS}
+            keep={["sort", "dir", "size"]}
+            hint={term ? undefined : `Try a different status, type${lookups.multiBranch ? ", branch" : ""} or date range.`}
+            empty={
+              <EmptyState icon={PhoneIcon} title="No calls logged yet" action={logCall}>
+                Log a call to keep its recording and remarks in one place. Calls are linked automatically to the lead or {ctx.project.contact_label.toLowerCase().replace(/s$/, "")} with the same number.
+              </EmptyState>
+            }
+          />
+        ) : (
+          <div className="overflow-hidden rounded-lg border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <SortableHead label="Contact" sortKey="contact" className="pl-4" {...sortProps} />
+                  <SortableHead label="Type" sortKey="type" {...sortProps} />
+                  <SortableHead label="Status" sortKey="status" {...sortProps} />
+                  <SortableHead label="Handled by" sortKey="handled" {...sortProps} />
+                  {lookups.multiBranch && <TableHead>Branch</TableHead>}
+                  <SortableHead label="Duration" sortKey="duration" firstDir="desc" className="text-right" {...sortProps} />
+                  <SortableHead label="Date" sortKey="date" firstDir="desc" {...sortProps} />
+                  <TableHead className="pr-4">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <CallsRows showBranch={lookups.multiBranch}>
+                  {calls.map((c) => {
+                    const name = c.contact_name || c.phone;
+                    const href = c.lead_id ? `${base}/leads/${c.lead_id}` : c.contact_id ? `${base}/contacts/${c.contact_id}` : null;
+                    const DirectionIcon = c.direction === "incoming" ? PhoneIncomingIcon : PhoneOutgoingIcon;
+                    const recording = recordings.get(c.id);
+                    return (
+                      <TableRow key={c.id}>
+                        <TableCell className="max-w-56 py-2.5 pl-4">
+                          <div className="truncate font-medium">
+                            {href ? (
+                              <Link href={href} className="hover:underline">
+                                {name}
+                              </Link>
+                            ) : (
+                              name
+                            )}
+                          </div>
+                          {c.contact_name && <div className="text-xs text-muted-foreground tabular-nums">{c.phone}</div>}
+                        </TableCell>
+                        <TableCell>
+                          <span className="inline-flex items-center gap-1.5 capitalize">
+                            <DirectionIcon className="size-3.5 text-muted-foreground" />
+                            {c.direction}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <CallBadge status={c.status} />
+                        </TableCell>
+                        <TableCell className="max-w-44">
+                          <div className="truncate">{c.handled_by ?? "—"}</div>
+                          {c.agent_status && <div className="truncate text-xs text-muted-foreground capitalize">{c.agent_status.toLowerCase()}</div>}
+                        </TableCell>
+                        {lookups.multiBranch && <TableCell className="max-w-40 truncate text-muted-foreground">{branchName(c.branch_id)}</TableCell>}
+                        <TableCell className="text-right tabular-nums">{formatDuration(c.duration_seconds)}</TableCell>
+                        <TableCell className="text-muted-foreground">{fmt.dateTime(c.called_at, ctx.tz)}</TableCell>
+                        <TableCell className="pr-4">
+                          <div className="flex items-center justify-end gap-1">
+                            {c.remarks && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button variant="ghost" size="icon-sm" aria-label="Remarks">
+                                    <MessageSquareTextIcon />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-72 whitespace-pre-wrap">{c.remarks}</TooltipContent>
+                              </Tooltip>
+                            )}
+                            {recording && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button variant="ghost" size="icon-sm" asChild>
+                                    <a href={recording} target="_blank" rel="noopener noreferrer" aria-label="Play recording">
+                                      <PlayIcon />
+                                    </a>
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Play recording</TooltipContent>
+                              </Tooltip>
+                            )}
+                            <CallRowActions slug={slug} callId={c.id} hasLead={Boolean(c.lead_id)} canDelete={ctx.canDelete} />
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </CallsRows>
+              </TableBody>
+            </Table>
+            <HideWhileLoading>
+              <TablePagination pathname={`${base}/call-logs`} searchParams={sp} page={page} size={size} total={total} noun="calls" />
+            </HideWhileLoading>
+          </div>
+        )}
+      </CallsBody>
+    </NavTransitionProvider>
   );
 }
