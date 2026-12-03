@@ -184,7 +184,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                   <SortableHead label="Status" sortKey="status" {...sortProps} />
                   <SortableHead label="Handled by" sortKey="handled" {...sortProps} />
                   {lookups.multiBranch && <TableHead>Branch</TableHead>}
-                  <SortableHead label="Duration" sortKey="duration" firstDir="desc" align="right" className="text-right" {...sortProps} />
+                  <SortableHead label="Duration" sortKey="duration" firstDir="desc" className="text-right" {...sortProps} />
                   <SortableHead label="Date" sortKey="date" firstDir="desc" {...sortProps} />
                   <TableHead className="pr-4">
                     <span className="sr-only">Actions</span>

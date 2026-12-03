@@ -9,20 +9,18 @@ type Base = {
   sortKey: string;
   sort: SortState | null;
   firstDir?: SortDir;
-  align?: "left" | "right";
   className?: string;
 };
 
 type UrlMode = { pathname: string; searchParams: Record<string, string | undefined>; onSort?: never };
 type StateMode = { onSort: (next: SortState | null) => void; pathname?: never; searchParams?: never };
 
-export function SortableHead({ label, sortKey, sort, firstDir = "asc", align = "left", className, ...mode }: Base & (UrlMode | StateMode)) {
+export function SortableHead({ label, sortKey, sort, firstDir = "asc", className, ...mode }: Base & (UrlMode | StateMode)) {
   const active = sort?.key === sortKey;
   const next = nextSort(sort, sortKey, firstDir);
   const Icon = !active ? ArrowUpDownIcon : sort.dir === "asc" ? ArrowUpIcon : ArrowDownIcon;
   const inner = cn(
     "group/sort -mx-1.5 inline-flex items-center gap-1 rounded px-1.5 py-1 font-[inherit] transition-colors hover:bg-muted hover:text-foreground",
-    align === "right" && "flex-row-reverse",
     active && "text-foreground",
   );
   const title = `Sort by ${typeof label === "string" ? label.toLowerCase() : "this column"}`;
