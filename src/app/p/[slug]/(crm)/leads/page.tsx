@@ -15,6 +15,7 @@ import { Suspense } from "react";
 import { LeadFormDialog } from "@/components/crm/dialogs/lead-form-dialog";
 import { LeadImportDialog } from "@/components/crm/dialogs/lead-import-dialog";
 import { NavTransitionProvider } from "@/components/crm/nav-transition";
+import { NoResults } from "@/components/crm/no-results";
 import {
   ActiveFilters,
   FilterBar,
@@ -65,6 +66,7 @@ type SP = {
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SP> };
 
 const KANBAN_LIMIT = 40;
+const LEAD_FILTER_KEYS = ["stage", "due", "branch", "assigned", "source", "service", "range"] as const;
 const LEADS_PAGE_SIZE = 25;
 const LEAD_SORTS = ["name", "stage", "follow_up", "created"] as const;
 const LEAD_LIST_COLS =
@@ -253,8 +255,14 @@ async function Leads({ params, searchParams }: Props) {
       }),
     );
     total = columns.reduce((n, c) => n + c.count, 0);
-    body = (
+    const filtered =
+      cleanSearchTerm(sp.q).length >= MIN_SEARCH_LENGTH ||
+      LEAD_FILTER_KEYS.some((k) => sp[k]);
+    body = filtered && total === 0 ? (
+      <NoResults noun="leads" filterKeys={[...LEAD_FILTER_KEYS]} keep={["view"]} />
+    ) : (
       <LeadsKanban
+        filtered={filtered}
         slug={slug}
         tz={ctx.tz}
         lookups={cl}

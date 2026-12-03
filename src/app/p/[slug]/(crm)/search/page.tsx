@@ -1,4 +1,4 @@
-import { SearchIcon } from "lucide-react";
+import { SearchIcon, SearchXIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -52,7 +52,7 @@ async function Search({ params, searchParams }: Props) {
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title={`Leads (${leads.data?.length ?? 0})`} bodyClassName="p-0">
             {(leads.data ?? []).length === 0 ? (
-              <EmptyState className="m-4">No leads found.</EmptyState>
+              <EmptyState icon={SearchXIcon} className="m-4">No leads match “{term}”.</EmptyState>
             ) : (
               <ul className="divide-y">
                 {(leads.data ?? []).map((l) => (
@@ -71,7 +71,7 @@ async function Search({ params, searchParams }: Props) {
           </Panel>
           <Panel title={`${project.contact_label} (${contacts.data?.length ?? 0})`} bodyClassName="p-0">
             {(contacts.data ?? []).length === 0 ? (
-              <EmptyState className="m-4">No {project.contact_label.toLowerCase()} found.</EmptyState>
+              <EmptyState icon={SearchXIcon} className="m-4">No {project.contact_label.toLowerCase()} match “{term}”.</EmptyState>
             ) : (
               <ul className="divide-y">
                 {(contacts.data ?? []).map((c) => (

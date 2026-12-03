@@ -330,7 +330,6 @@ export async function moveStage(slug: string, stageId: string, direction: "up" |
     const j = direction === "up" ? i - 1 : i + 1;
     if (i < 0 || j < 0 || j >= list.length) return { ok: true };
 
-    // Renumber everything so duplicate positions can't stall the swap.
     [list[i], list[j]] = [list[j], list[i]];
     const updates = list.map((s, idx) =>
       s.position === idx + 1

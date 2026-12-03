@@ -1,10 +1,12 @@
 "use client";
 
+import { CalendarXIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AppointmentStatusMenu } from "@/components/crm/appointment-status-menu";
 import { useNavTransition } from "@/components/crm/nav-transition";
+import { NoResults } from "@/components/crm/no-results";
 import { EmptyState } from "@/components/crm/panel";
 import { TablePagination } from "@/components/crm/table-pagination";
 import { useFitCount } from "@/components/crm/use-fit-count";
@@ -61,6 +63,7 @@ export function AppointmentsTable({
   const pages = Math.max(1, Math.ceil(rows.length / size));
   const current = Math.min(page, pages);
   const visible = rows.slice((current - 1) * size, current * size);
+  const when = dayLabel === "Today" ? "today" : `on ${dayLabel}`;
 
   return (
     <section>
@@ -70,9 +73,17 @@ export function AppointmentsTable({
           Couldn&apos;t load appointments. {error}
         </EmptyState>
       ) : rows.length === 0 ? (
-        <EmptyState className="rounded-lg border bg-card py-12">
-          No appointments scheduled for {dayLabel}.
-        </EmptyState>
+        <NoResults
+          noun="appointments"
+          filterKeys={["branch", "status", "assigned"]}
+          keep={["date"]}
+          hint={`Nothing ${when} matches. Try another day — days with matching appointments are marked on the strip above.`}
+          empty={
+            <EmptyState icon={CalendarXIcon} title={`No appointments ${when}`}>
+              Book one, or pick another day from the strip above.
+            </EmptyState>
+          }
+        />
       ) : (
         <TableCard
           footer={
