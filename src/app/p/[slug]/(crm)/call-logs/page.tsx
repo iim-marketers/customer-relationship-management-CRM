@@ -32,6 +32,7 @@ import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
 import { recordingLinks } from "@/lib/recordings";
 import { MIN_SEARCH_LENGTH, callSearchFilter, cleanSearchTerm, contactSearchFilter } from "@/lib/search";
 import type { CallLog } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { CallLogDialog } from "./call-log-dialog";
 import { CallsBody, CallsRows, CallsTableSkeleton, HideWhileLoading } from "./call-logs-loading";
 import { CallRowActions } from "./call-row-actions";
@@ -198,9 +199,10 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                     const href = c.lead_id ? `${base}/leads/${c.lead_id}` : c.contact_id ? `${base}/contacts/${c.contact_id}` : null;
                     const DirectionIcon = c.direction === "incoming" ? PhoneIncomingIcon : PhoneOutgoingIcon;
                     const recording = recordings.get(c.id);
+                    const notLead = !c.lead_id && !c.contact_id;
                     return (
-                      <TableRow key={c.id}>
-                        <TableCell className="max-w-56 py-2.5 pl-4">
+                      <TableRow key={c.id} className={cn(notLead && "bg-amber-500/4 hover:bg-amber-500/8")}>
+                        <TableCell className={cn("max-w-56 py-2.5 pl-4", notLead && "shadow-[inset_3px_0_0_var(--color-amber-500)]")}>
                           <div className="truncate font-medium">
                             {href ? (
                               <Link href={href} className="hover:underline">
@@ -210,7 +212,16 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                               name
                             )}
                           </div>
-                          {c.contact_name && <div className="text-xs text-muted-foreground tabular-nums">{c.phone}</div>}
+                          {(c.contact_name || notLead) && (
+                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                              {c.contact_name && <span className="tabular-nums">{c.phone}</span>}
+                              {notLead && (
+                                <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-px text-[10px] leading-none font-medium text-amber-600 dark:text-amber-400">
+                                  Not a lead
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>
                           <span className="inline-flex items-center gap-1.5 capitalize">
@@ -252,7 +263,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                                 <TooltipContent>Play recording</TooltipContent>
                               </Tooltip>
                             )}
-                            <CallRowActions slug={slug} callId={c.id} hasLead={Boolean(c.lead_id)} canDelete={ctx.canDelete} />
+                            <CallRowActions slug={slug} callId={c.id} hasLead={!notLead} canDelete={ctx.canDelete} />
                           </div>
                         </TableCell>
                       </TableRow>
