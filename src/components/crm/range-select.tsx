@@ -2,7 +2,7 @@
 
 import { CalendarRangeIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { useNavTransition } from "@/components/crm/nav-transition";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RANGE_OPTIONS } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,7 @@ export function RangeSelect({ className }: { className?: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [pending, start] = useTransition();
+  const [pending, start] = useNavTransition();
   const value = params.get("range") ?? "all";
 
   return (
