@@ -140,7 +140,7 @@ export function StageChart({ stages, total }: { stages: StageRow[]; total: numbe
   );
 }
 
-export type Slice = { key: string; name: string; value: number; color: Swatch; note?: string };
+export type Slice = { key: string; name: string; value: number; color: Swatch };
 
 export function sliceConfig(slices: Slice[]) {
   return Object.fromEntries(slices.map((s) => [s.key, { label: s.name, theme: s.color }])) satisfies ChartConfig;
@@ -178,8 +178,6 @@ export function DonutRing({
                 title={s.name}
                 rows={[
                   { label: "Count", value: s.value.toLocaleString(), color: `var(--color-${s.key})` },
-                  { label: "Share", value: percent(s.value, total) },
-                  ...(s.note ? [{ label: "Detail", value: s.note }] : []),
                 ]}
               />
             );

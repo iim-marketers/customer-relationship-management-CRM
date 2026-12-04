@@ -333,7 +333,6 @@ function sourceBreakdown(rows: Row[], names: string[]) {
       name: r.name,
       value: r.count,
       color: SERIES[i],
-      note: `${percent(r.converted, r.count)} converted`,
     };
   });
   const rest = rows.filter((r) => !groupOf.has(r.name));
@@ -344,7 +343,6 @@ function sourceBreakdown(rows: Row[], names: string[]) {
       name: `Other (${rest.length})`,
       value: count,
       color: NEUTRAL,
-      note: `${rest.length} smaller sources`,
     });
   }
   return {

@@ -128,7 +128,7 @@ export function ConversionList({
                     <dt className="opacity-70">Conversion rate</dt>
                     <dd className="text-right font-medium tabular-nums">{percent(r.converted, r.count)}</dd>
                   </dl>
-                  {r.tag === "Other" && <p className="mt-1.5 border-t border-background/20 pt-1.5 opacity-70">Grouped as “Other” in the chart</p>}
+                  {r.tag === "Other" && <p className="-mx-3 mt-1.5 border-t border-background/20 px-3 pt-1.5"><span className="opacity-70">Grouped as “Other” in the chart</span></p>}
                 </TooltipContent>
               </Tooltip>
             </li>
