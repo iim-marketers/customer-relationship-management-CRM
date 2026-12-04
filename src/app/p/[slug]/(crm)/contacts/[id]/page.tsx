@@ -146,7 +146,6 @@ async function ContactDetail({ params }: { params: Params }) {
     <>
       <PageCrumb label={contact.name} />
       <PageHeader
-        // breadcrumbs={[{ label: ctx.project.contact_label, href: `${base}/contacts` }]}
         title={contact.name}
         description={
           <span className="flex flex-wrap gap-x-4">

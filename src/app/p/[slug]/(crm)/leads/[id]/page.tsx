@@ -238,7 +238,6 @@ async function LeadDetail({ params }: Props) {
     <>
       <PageCrumb label={lead.name} />
       <PageHeader
-        // breadcrumbs={[{ label: "Pipeline", href: `${base}/leads` }]}
         title={lead.name}
         description={
           <>
