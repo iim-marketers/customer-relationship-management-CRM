@@ -1,19 +1,25 @@
 import { io } from "next/cache";
 import { dbError } from "@/lib/errors";
-import { ActivityIcon, CalendarXIcon, ClipboardListIcon, UserCheckIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  CalendarXIcon,
+  ClipboardListIcon,
+  UserCheckIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ActiveFilters, FilterBar } from "@/components/crm/filter-bar";
+import { ActiveFilters, FilterButton } from "@/components/crm/filter-bar";
 import { PageHeader } from "@/components/crm/page-header";
 import { EmptyState, Panel } from "@/components/crm/panel";
 import { StatCard } from "@/components/crm/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { addDaysYmd, RANGE_OPTIONS, resolveRange, ymdInTz } from "@/lib/dates";
 import { getLookups, getProjectContext } from "@/lib/project";
 import { percent } from "@/lib/utils";
-import { BreakdownTable } from "./breakdown-table";
-import { TrendChart } from "./trend-chart";
+import { ConversionList, SourceBreakdown } from "./breakdown";
+import { DonutChart, type Slice, StageChart, TrendChart } from "./charts";
+import { NEUTRAL, SERIES, STATUS } from "./palette";
+import { buildTrend } from "./trend";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -30,12 +36,17 @@ type Report = {
   completed: number;
   funnel: { name: string; color: string; kind: string; count: number }[];
   sources: Row[];
-  services: Row[];
   team: Row[];
   daily: { day: string; count: number; converted: number }[];
 };
 
-export default function ReportsPage({ params, searchParams }: { params: Params; searchParams: Search }) {
+export default function ReportsPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: Search;
+}) {
   return (
     <Suspense fallback={<ReportsSkeleton />}>
       <Reports params={params} searchParams={searchParams} />
@@ -43,7 +54,13 @@ export default function ReportsPage({ params, searchParams }: { params: Params; 
   );
 }
 
-async function Reports({ params, searchParams }: { params: Params; searchParams: Search }) {
+async function Reports({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: Search;
+}) {
   const { slug } = await params;
   const sp = await searchParams;
   const ctx = await getProjectContext(slug);
@@ -65,17 +82,55 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
 
   const filters = [
     ...(lookups.multiBranch
-      ? [{ key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) }]
+      ? [
+          {
+            key: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            options: lookups.branches.map((b) => ({
+              value: b.id,
+              label: b.name,
+            })),
+          },
+        ]
       : []),
-    { key: "assigned", label: "Team member", allLabel: "Everyone", options: lookups.members.map((m) => ({ value: m.user_id, label: m.profile?.full_name || m.profile?.email || "Unknown" })) },
-    { key: "source", label: "Source", allLabel: "All sources", options: lookups.sources.map((s) => ({ value: s.id, label: s.name })) },
-    { key: "service", label: "Service", allLabel: "All services", options: lookups.services.map((s) => ({ value: s.id, label: s.name })) },
-    { key: "range", label: "Date range", allLabel: "All time", options: RANGE_OPTIONS.filter((o) => o.value !== "all").map((o) => ({ ...o })) },
+    {
+      key: "assigned",
+      label: "Team member",
+      allLabel: "Everyone",
+      options: lookups.members.map((m) => ({
+        value: m.user_id,
+        label: m.profile?.full_name || m.profile?.email || "Unknown",
+      })),
+    },
+    {
+      key: "source",
+      label: "Source",
+      allLabel: "All sources",
+      options: lookups.sources.map((s) => ({ value: s.id, label: s.name })),
+    },
+    {
+      key: "service",
+      label: "Service",
+      allLabel: "All services",
+      options: lookups.services.map((s) => ({ value: s.id, label: s.name })),
+    },
+    {
+      key: "range",
+      label: "Date range",
+      allLabel: "All time",
+      options: RANGE_OPTIONS.filter((o) => o.value !== "all").map((o) => ({
+        ...o,
+      })),
+    },
   ];
 
   const header = (
     <>
-      <PageHeader title="Reports & Analytics" description={`Performance overview · ${range.label}`} search={<FilterBar filters={filters} />} />
+      <PageHeader
+        title="Reports & Analytics"
+        actions={<FilterButton filters={filters} />}
+      />
       <ActiveFilters filters={filters} className="-mt-1 mb-4 flex-wrap" />
     </>
   );
@@ -84,122 +139,216 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
     return (
       <>
         {header}
-        <EmptyState>Couldn&apos;t load the report. {error ? dbError(error) : "Please try again."}</EmptyState>
+        <EmptyState>
+          Couldn&apos;t load the report.{" "}
+          {error ? dbError(error) : "Please try again."}
+        </EmptyState>
       </>
     );
   }
 
-  const daily = fillDays(r.daily, range.from ? ymdInTz(range.from, ctx.tz) : null, range.to ? addDaysYmd(ymdInTz(range.to, ctx.tz), -1) : ymdInTz(now, ctx.tz));
-  const funnelMax = Math.max(1, ...r.funnel.map((f) => f.count));
-  const sourceMax = Math.max(1, ...r.sources.map((s) => s.count));
+  const trend = buildTrend(
+    r.daily,
+    range.from ? ymdInTz(range.from, ctx.tz) : null,
+    range.to ? addDaysYmd(ymdInTz(range.to, ctx.tz), -1) : ymdInTz(now, ctx.tz),
+  );
+  const otherAppointments = Math.max(
+    0,
+    r.appointments - r.completed - r.no_show,
+  );
+  const appointmentSlices: Slice[] = [
+    {
+      key: "completed",
+      name: "Completed",
+      value: r.completed,
+      color: STATUS.good,
+    },
+    {
+      key: "noshow",
+      name: "No-show",
+      value: r.no_show,
+      color: STATUS.critical,
+    },
+    {
+      key: "other",
+      name: "Scheduled & other",
+      value: otherAppointments,
+      color: NEUTRAL,
+    },
+  ];
 
   return (
     <>
       {header}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Conversion rate" value={percent(r.converted, r.total_leads)} hint="Leads converted" icon={ActivityIcon} tone="muted" />
-        <StatCard label="No-show rate" value={percent(r.no_show, r.appointments)} hint={`${r.no_show} of ${r.appointments} appointments`} icon={CalendarXIcon} tone="muted" />
-        <StatCard label="Total leads" value={r.total_leads} hint="In selected scope" icon={ClipboardListIcon} tone="muted" />
-        <StatCard label={`Total ${ctx.project.contact_label.toLowerCase()}`} value={r.total_contacts} hint="Added in this period" icon={UserCheckIcon} tone="muted" />
+        <StatCard
+          label="Total leads"
+          value={r.total_leads.toLocaleString()}
+          hint="In selected scope"
+          icon={ClipboardListIcon}
+          tone="primary"
+        />
+        <StatCard
+          label="Conversion rate"
+          value={percent(r.converted, r.total_leads)}
+          hint={`${r.converted.toLocaleString()} of ${r.total_leads.toLocaleString()} leads converted`}
+          icon={ActivityIcon}
+          tone="success"
+        />
+        <StatCard
+          label="No-show rate"
+          value={percent(r.no_show, r.appointments)}
+          hint={`${r.no_show} of ${r.appointments} appointments`}
+          icon={CalendarXIcon}
+          tone="warning"
+        />
+        <StatCard
+          label={`New ${ctx.project.contact_label.toLowerCase()}`}
+          value={r.total_contacts.toLocaleString()}
+          hint="Added in this period"
+          icon={UserCheckIcon}
+          tone="info"
+        />
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
-        <Panel title="Lead conversion funnel">
+      <Panel
+        title="Leads over time"
+        className="mb-4"
+        action={
+          trend.points.length > 0 && (
+            <span className="text-xs text-muted-foreground">
+              {GRAIN_LABEL[trend.grain]} ·{" "}
+              <span className="font-medium text-foreground tabular-nums">
+                {r.total_leads.toLocaleString()}
+              </span>{" "}
+              leads ·{" "}
+              <span className="font-medium text-foreground tabular-nums">
+                {r.converted.toLocaleString()}
+              </span>{" "}
+              converted
+            </span>
+          )
+        }
+      >
+        {trend.points.length === 0 ? (
+          <EmptyState>No leads in this scope.</EmptyState>
+        ) : (
+          <TrendChart data={trend.points} grain={trend.grain} />
+        )}
+      </Panel>
+
+      <div className="mb-4 grid gap-4 lg:grid-cols-5">
+        <Panel
+          title="Pipeline by stage"
+          className="lg:col-span-3"
+          action={<PanelNote>{r.total_leads.toLocaleString()} leads</PanelNote>}
+        >
           {r.funnel.length === 0 ? (
             <EmptyState>No pipeline stages yet.</EmptyState>
           ) : (
-            <MeterList
-              rows={r.funnel.map((f) => ({ name: f.name, value: f.count, color: f.color, detail: `${f.count} leads · ${percent(f.count, r.total_leads)} of total` }))}
-              max={funnelMax}
-            />
+            <StageChart stages={r.funnel} total={r.total_leads} />
           )}
         </Panel>
 
-        <Panel title="Lead source breakdown">
-          {r.sources.length === 0 ? (
-            <EmptyState>No leads in this scope.</EmptyState>
+        <Panel
+          title="Appointment outcomes"
+          className="flex flex-col lg:col-span-2"
+          bodyClassName="flex flex-1 items-center"
+          action={
+            <PanelNote>
+              {percent(r.completed, r.appointments)} completed
+            </PanelNote>
+          }
+        >
+          {r.appointments === 0 ? (
+            <EmptyState className="w-full">No appointments in this scope.</EmptyState>
           ) : (
-            <MeterList
-              rows={r.sources.map((s) => ({
-                name: s.name,
-                value: s.count,
-                suffix: percent(s.count, r.total_leads),
-                detail: `${s.count} leads · ${s.converted} converted (${percent(s.converted, s.count)})`,
-              }))}
-              max={sourceMax}
-            />
+            <DonutChart slices={appointmentSlices} centerLabel="appointments" size={176} className="w-full" />
           )}
         </Panel>
       </div>
 
-      <Panel title="Leads over time" className="mb-4">
-        {daily.length === 0 ? <EmptyState>No leads in this scope.</EmptyState> : <TrendChart data={daily} />}
+      <Panel
+        title="Lead sources"
+        className="mb-4"
+        action={<PanelNote>{r.sources.length} sources</PanelNote>}
+      >
+        {r.sources.length === 0 ? (
+          <EmptyState>No leads in this scope.</EmptyState>
+        ) : (
+          <SourceBreakdown
+            {...sourceBreakdown(
+              r.sources,
+              lookups.sources.map((s) => s.name),
+            )}
+          />
+        )}
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Service breakdown" bodyClassName="p-0">
-          <BreakdownTable rows={r.services} label="Service" noun="services" />
-        </Panel>
-        <Panel title="Team performance" bodyClassName="p-0">
-          <BreakdownTable rows={r.team} label="Team member" noun="team members" />
-        </Panel>
-      </div>
+      <Panel
+        title="Team performance"
+        action={<PanelNote>{r.team.length} members</PanelNote>}
+      >
+        {r.team.length === 0 ? (
+          <EmptyState>No leads in this scope.</EmptyState>
+        ) : (
+          <ConversionList
+            rows={r.team}
+            label="Team member"
+            noun="team members"
+          />
+        )}
+      </Panel>
     </>
   );
 }
 
-function MeterList({
-  rows,
-  max,
-}: {
-  rows: { name: string; value: number; color?: string; suffix?: string; detail: string }[];
-  max: number;
-}) {
+const GRAIN_LABEL = { day: "Daily", week: "Weekly", month: "Monthly" } as const;
+const MAX_SLICES = 7;
+
+function PanelNote({ children }: { children: React.ReactNode }) {
   return (
-    <ul className="space-y-2.5">
-      {rows.map((row) => (
-        <li key={row.name}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3 rounded-md px-1 py-0.5 hover:bg-muted/50 sm:grid-cols-[10rem_1fr_auto]">
-                <span className="truncate text-right text-sm text-muted-foreground">{row.name}</span>
-                <span className="h-3 overflow-hidden rounded-full bg-muted">
-                  <span
-                    className="block h-full rounded-full bg-primary"
-                    style={{
-                      width: `${row.value ? Math.max(2, (row.value / max) * 100) : 0}%`,
-                      ...(row.color ? { backgroundColor: row.color } : {}),
-                    }}
-                  />
-                </span>
-                <span className="min-w-16 text-right text-sm font-semibold tabular-nums">
-                  {row.value}
-                  {row.suffix && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{row.suffix}</span>}
-                </span>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              <span className="font-medium">{row.name}</span> · {row.detail}
-            </TooltipContent>
-          </Tooltip>
-        </li>
-      ))}
-    </ul>
+    <span className="text-xs text-muted-foreground tabular-nums">
+      {children}
+    </span>
   );
 }
 
-function fillDays(rows: Report["daily"], from: string | null, to: string) {
-  if (rows.length === 0) return [];
-  const byDay = new Map(rows.map((r) => [r.day, r]));
-  const start = from ?? rows[0].day;
-  const end = to < rows[rows.length - 1].day ? rows[rows.length - 1].day : to;
-  const out: Report["daily"] = [];
-  for (let d = start, i = 0; d <= end && i < 366; d = addDaysYmd(d, 1), i++) {
-    const hit = byDay.get(d);
-    out.push({ day: d, count: hit?.count ?? 0, converted: hit?.converted ?? 0 });
+function sourceBreakdown(rows: Row[], names: string[]) {
+  const slot = new Map(names.map((n, i) => [n, i]));
+  const shown = rows.length > MAX_SLICES ? rows.slice(0, MAX_SLICES - 1) : rows;
+  const own = (name: string) => {
+    const i = slot.get(name);
+    return i !== undefined && i < SERIES.length ? i : undefined;
+  };
+  const taken = new Set(shown.map((r) => own(r.name)));
+  const free = SERIES.map((_, i) => i).filter((i) => !taken.has(i));
+  const groupOf = new Map<string, string>();
+  const slices: Slice[] = shown.map((r) => {
+    const i = own(r.name) ?? free.shift()!;
+    groupOf.set(r.name, `src${i}`);
+    return {
+      key: `src${i}`,
+      name: r.name,
+      value: r.count,
+      color: SERIES[i],
+    };
+  });
+  const rest = rows.filter((r) => !groupOf.has(r.name));
+  if (rest.length) {
+    const count = rest.reduce((s, r) => s + r.count, 0);
+    slices.push({
+      key: "other",
+      name: `Other (${rest.length})`,
+      value: count,
+      color: NEUTRAL,
+    });
   }
-  return out.length >= 366 ? rows : out;
+  return {
+    slices,
+    rows: rows.map((r) => ({ ...r, group: groupOf.get(r.name) ?? "other" })),
+  };
 }
 
 function ReportsSkeleton() {
@@ -212,9 +361,10 @@ function ReportsSkeleton() {
           <Skeleton key={i} className="h-28 rounded-lg" />
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Skeleton className="h-72 rounded-lg" />
-        <Skeleton className="h-72 rounded-lg" />
+      <Skeleton className="h-88 rounded-lg" />
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Skeleton className="h-72 rounded-lg lg:col-span-3" />
+        <Skeleton className="h-72 rounded-lg lg:col-span-2" />
       </div>
     </div>
   );
