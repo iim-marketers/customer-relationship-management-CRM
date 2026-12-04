@@ -103,10 +103,10 @@ export function TrendChart({ data, grain }: { data: TrendPoint[]; grain: Grain }
 type StageRow = { name: string; count: number; color: string; kind: string };
 
 export function StageChart({ stages, total }: { stages: StageRow[]; total: number }) {
-  const data = stages.map((s) => ({ ...s, share: percent(s.count, total), tip: `${s.count.toLocaleString()} · ${percent(s.count, total)}` }));
+  const data = stages.map((s) => ({ ...s, share: percent(s.count, total), countLabel: s.count.toLocaleString() }));
   return (
     <ChartContainer config={{ count: { label: "Leads" } }} className="aspect-auto w-full" style={{ height: data.length * ROW_HEIGHT }}>
-      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 84, left: 0, bottom: 0 }} barCategoryGap={8}>
+      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 48, left: 0, bottom: 0 }} barCategoryGap={8}>
         <XAxis type="number" hide domain={[0, "dataMax"]} />
         <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={128} tick={<CategoryTick />} />
         <ChartTooltip
@@ -133,7 +133,7 @@ export function StageChart({ stages, total }: { stages: StageRow[]; total: numbe
           shape={(p: BarShapeProps) => <Rectangle {...p} radius={[0, 4, 4, 0]} fill={(p.payload as StageRow).color} />}
           isAnimationActive={false}
         >
-          <LabelList dataKey="tip" content={EndLabel} />
+          <LabelList dataKey="countLabel" content={EndLabel} />
         </Bar>
       </BarChart>
     </ChartContainer>

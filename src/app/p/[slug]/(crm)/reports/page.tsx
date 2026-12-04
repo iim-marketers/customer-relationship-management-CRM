@@ -9,7 +9,9 @@ import {
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ActiveFilters, FilterButton } from "@/components/crm/filter-bar";
+import { NavTransitionProvider } from "@/components/crm/nav-transition";
 import { PageHeader } from "@/components/crm/page-header";
+import { RefreshButton } from "@/components/crm/refresh-button";
 import { EmptyState, Panel } from "@/components/crm/panel";
 import { StatCard } from "@/components/crm/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,6 +21,7 @@ import { percent } from "@/lib/utils";
 import { ConversionList, SourceBreakdown } from "./breakdown";
 import { DonutChart, type Slice, StageChart, TrendChart } from "./charts";
 import { NEUTRAL, SERIES, STATUS } from "./palette";
+import { ReportsBody, ReportsBodySkeleton } from "./reports-loading";
 import { buildTrend } from "./trend";
 
 export const metadata: Metadata = { title: "Reports" };
@@ -125,28 +128,45 @@ async function Reports({
     },
   ];
 
-  const header = (
-    <>
+  return (
+    <NavTransitionProvider>
       <PageHeader
         title="Reports & Analytics"
-        actions={<FilterButton filters={filters} />}
+        actions={
+          <>
+            <RefreshButton />
+            <FilterButton filters={filters} />
+          </>
+        }
       />
       <ActiveFilters filters={filters} className="-mt-1 mb-4 flex-wrap" />
-    </>
+      <ReportsBody>
+        {error || !r ? (
+          <EmptyState>
+            Couldn&apos;t load the report.{" "}
+            {error ? dbError(error) : "Please try again."}
+          </EmptyState>
+        ) : (
+          <ReportContent r={r} ctx={ctx} lookups={lookups} range={range} now={now} />
+        )}
+      </ReportsBody>
+    </NavTransitionProvider>
   );
+}
 
-  if (error || !r) {
-    return (
-      <>
-        {header}
-        <EmptyState>
-          Couldn&apos;t load the report.{" "}
-          {error ? dbError(error) : "Please try again."}
-        </EmptyState>
-      </>
-    );
-  }
-
+function ReportContent({
+  r,
+  ctx,
+  lookups,
+  range,
+  now,
+}: {
+  r: Report;
+  ctx: Awaited<ReturnType<typeof getProjectContext>>;
+  lookups: Awaited<ReturnType<typeof getLookups>>;
+  range: ReturnType<typeof resolveRange>;
+  now: Date;
+}) {
   const trend = buildTrend(
     r.daily,
     range.from ? ymdInTz(range.from, ctx.tz) : null,
@@ -179,8 +199,6 @@ async function Reports({
 
   return (
     <>
-      {header}
-
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Total leads"
@@ -356,16 +374,7 @@ function ReportsSkeleton() {
     <div className="space-y-4 pt-3">
       <Skeleton className="h-8 w-56" />
       <Skeleton className="h-20 rounded-lg" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-28 rounded-lg" />
-        ))}
-      </div>
-      <Skeleton className="h-88 rounded-lg" />
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Skeleton className="h-72 rounded-lg lg:col-span-3" />
-        <Skeleton className="h-72 rounded-lg lg:col-span-2" />
-      </div>
+      <ReportsBodySkeleton />
     </div>
   );
 }

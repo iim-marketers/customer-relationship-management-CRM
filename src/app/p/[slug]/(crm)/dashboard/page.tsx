@@ -21,6 +21,7 @@ import {
 import { PageHeader } from "@/components/crm/page-header";
 import { EmptyState, Panel } from "@/components/crm/panel";
 import { RangeSelect } from "@/components/crm/range-select";
+import { RefreshButton } from "@/components/crm/refresh-button";
 import { StatCard } from "@/components/crm/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmt, resolveRange } from "@/lib/dates";
@@ -147,7 +148,12 @@ async function Dashboard({ params, searchParams }: Props) {
       <PageHeader
         title="Dashboard"
         description={`${r.label} · ${project.name}`}
-        actions={<RangeSelect />}
+        actions={
+          <>
+            <RefreshButton />
+            <RangeSelect />
+          </>
+        }
       />
 
       <div className="flex flex-col gap-6 pt-2">
@@ -432,7 +438,10 @@ function DashboardSkeleton() {
     <div className="flex flex-col gap-6 pt-4">
       <div className="flex items-center justify-between">
         <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-9 w-44" />
+        <div className="flex gap-2">
+          <Skeleton className="size-9" />
+          <Skeleton className="h-9 w-44" />
+        </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
