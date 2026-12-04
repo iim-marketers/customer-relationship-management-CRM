@@ -55,7 +55,7 @@ export function ContactFormDialog({
                 setOpen(false);
                 const created = r.data as { id: string } | undefined;
                 if (!contact && created?.id)
-                  router.push(`/p/${slug}/contacts/${created.id}`);
+                  router.push(`/p/${slug}/customers/${created.id}`);
               },
             ),
           )}

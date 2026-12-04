@@ -8,10 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 const NAME_WIDTHS = ["w-28", "w-24", "w-32", "w-20", "w-28", "w-36", "w-24", "w-32"];
 const AGENT_WIDTHS = ["w-24", "w-20", "w-28", "w-16"];
 
-export function CallSkeletonRows({ showBranch, dropLast = false }: { showBranch: boolean; dropLast?: boolean }) {
-  const [ref, count] = useFitCount<HTMLTableRowElement>("viewport");
-  return Array.from({ length: dropLast ? Math.max(1, count - 1) : count }).map((_, i) => (
-    <TableRow key={i} ref={i === 0 ? ref : undefined} aria-hidden className="hover:bg-transparent">
+export function CallSkeletonRows({ showBranch }: { showBranch: boolean }) {
+  const [ref, count, height] = useFitCount<HTMLTableRowElement>("viewport");
+  return Array.from({ length: count }).map((_, i) => (
+    <TableRow key={i} ref={i === 0 ? ref : undefined} aria-hidden className="hover:bg-transparent" style={{ height }}>
       <TableCell className="py-2.5 pl-4">
         <Skeleton className={`h-3.5 ${NAME_WIDTHS[i % NAME_WIDTHS.length]}`} />
         <Skeleton className="mt-1.5 h-3 w-24" />
@@ -77,7 +77,7 @@ export function CallsTableSkeleton({ showBranch = false }: { showBranch?: boolea
 
 export function CallsRows({ showBranch, children }: { showBranch: boolean; children: React.ReactNode }) {
   const [pending] = useNavTransition();
-  return pending ? <CallSkeletonRows showBranch={showBranch} dropLast /> : children;
+  return pending ? <CallSkeletonRows showBranch={showBranch} /> : children;
 }
 
 export function CallsBody({ empty, showBranch, children }: { empty: boolean; showBranch: boolean; children: React.ReactNode }) {

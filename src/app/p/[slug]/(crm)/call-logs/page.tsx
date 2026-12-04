@@ -21,6 +21,7 @@ import { ActiveFilters, FilterBar } from "@/components/crm/filter-bar";
 import { NavTransitionProvider } from "@/components/crm/nav-transition";
 import { NoResults } from "@/components/crm/no-results";
 import { PageHeader } from "@/components/crm/page-header";
+import { RefreshButton } from "@/components/crm/refresh-button";
 import { TablePagination } from "@/components/crm/table-pagination";
 import { SortableHead } from "@/components/crm/sortable-head";
 import { EmptyState } from "@/components/crm/panel";
@@ -36,7 +37,7 @@ import type { CallLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CallLogDialog } from "./call-log-dialog";
 import { CallsBody, CallsRows, CallsTableSkeleton, HideWhileLoading } from "./call-logs-loading";
-import { CallRowActions, CallRowLink } from "./call-row-actions";
+import { CallRowActions } from "./call-row-actions";
 
 export const metadata: Metadata = { title: "Call Logs" };
 
@@ -151,7 +152,12 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
       <PageHeader
         title="Call Logs"
         description={`${total} ${total === 1 ? "call" : "calls"} · ${range.label}`}
-        actions={logCall}
+        actions={
+          <>
+            {logCall}
+            <RefreshButton />
+          </>
+        }
         search={<FilterBar filters={filters} keep={["q"]} live placeholder="Search name, phone or email…" />}
       />
       <ActiveFilters filters={filters} keep={["q"]} className="-mt-1 mb-4 flex-wrap" />
@@ -211,7 +217,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                     const recording = recordings.get(c.id);
                     const notLead = !c.lead_id && !c.contact_id;
                     return (
-                      <CallRowLink key={c.id} href={href} className={cn(notLead && "bg-amber-500/4 hover:bg-amber-500/8")}>
+                      <TableRow key={c.id} className={cn(notLead && "bg-amber-500/4 hover:bg-amber-500/8")}>
                         <TableCell className={cn("max-w-56 py-2.5 pl-4", notLead && "shadow-[inset_3px_0_0_var(--color-amber-500)]")}>
                           <div className="flex items-center gap-1.5">
                             <Link href={href} className="truncate font-medium hover:text-primary hover:underline">
@@ -278,7 +284,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                             <CallRowActions slug={slug} callId={c.id} hasLead={!notLead} canDelete={ctx.canDelete} />
                           </div>
                         </TableCell>
-                      </CallRowLink>
+                      </TableRow>
                     );
                   })}
                 </CallsRows>

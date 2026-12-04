@@ -136,7 +136,7 @@ export function ConvertButton({ slug, leadId, label }: { slug: string; leadId: s
       onClick={() =>
         run(
           () => convertLead(slug, leadId),
-          (r) => r.data && router.push(`/p/${slug}/contacts/${r.data.contactId}`),
+          (r) => r.data && router.push(`/p/${slug}/customers/${r.data.contactId}`),
         )
       }
     >

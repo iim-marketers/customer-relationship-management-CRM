@@ -76,7 +76,7 @@ async function Search({ params, searchParams }: Props) {
               <ul className="divide-y">
                 {(contacts.data ?? []).map((c) => (
                   <li key={c.id}>
-                    <Link href={`${base}/contacts/${c.id}`} className="block px-5 py-2.5 hover:bg-muted/50">
+                    <Link href={`${base}/customers/${c.id}`} className="block px-5 py-2.5 hover:bg-muted/50">
                       <div className="truncate font-semibold">{c.name}</div>
                       <div className="truncate text-sm text-muted-foreground">{[c.phone, c.email, fmt.date(c.created_at, tz)].filter(Boolean).join(" · ")}</div>
                     </Link>

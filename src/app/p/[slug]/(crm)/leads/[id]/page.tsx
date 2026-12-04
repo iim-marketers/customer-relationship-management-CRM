@@ -307,7 +307,7 @@ async function LeadDetail({ params }: Props) {
             />
             {lead.contact_id ? (
               <ContactLink
-                href={`${base}/contacts/${lead.contact_id}`}
+                href={`${base}/customers/${lead.contact_id}`}
                 label={singular.toLowerCase()}
               />
             ) : (

@@ -39,7 +39,7 @@ export function DeleteContactButton({ slug, contactId, name }: { slug: string; c
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
-            onClick={() => run(() => deleteContact(slug, contactId), () => router.push(`/p/${slug}/contacts`))}
+            onClick={() => run(() => deleteContact(slug, contactId), () => router.push(`/p/${slug}/customers`))}
           >
             Delete
           </AlertDialogAction>

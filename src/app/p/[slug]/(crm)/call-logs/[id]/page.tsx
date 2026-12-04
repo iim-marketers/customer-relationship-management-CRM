@@ -173,7 +173,7 @@ async function CallDetail({ params }: { params: Params }) {
               </Link>
             ) : contact ? (
               <Link
-                href={`${base}/contacts/${contact.id}`}
+                href={`${base}/customers/${contact.id}`}
                 title={`Open ${singular.toLowerCase()} · ${contact.name}`}
                 className="rounded border border-success/30 bg-success/10 px-1 py-px text-[10px] leading-none font-medium text-success transition-colors hover:bg-success/20"
               >

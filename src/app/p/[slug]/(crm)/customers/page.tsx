@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { ActiveFilters, FilterBar } from "@/components/crm/filter-bar";
 import { NavTransitionProvider } from "@/components/crm/nav-transition";
 import { PageHeader } from "@/components/crm/page-header";
+import { RefreshButton } from "@/components/crm/refresh-button";
 import { TablePagination } from "@/components/crm/table-pagination";
 import { SortableHead } from "@/components/crm/sortable-head";
 import { NoResults } from "@/components/crm/no-results";
@@ -117,7 +118,7 @@ async function Contacts({
   const base = `/p/${slug}`;
   const sortProps = {
     sort: { key: sort.key, dir: sort.dir },
-    pathname: `${base}/contacts`,
+    pathname: `${base}/customers`,
     searchParams: sp,
   };
   const nameOf = <T extends { id: string; name: string }>(
@@ -169,16 +170,19 @@ async function Contacts({
       <PageHeader
         title={`${singular} Records`}
         actions={
-          <ContactFormDialog
-            slug={slug}
-            singular={singular}
-            lookups={clientLookups(lookups)}
-            trigger={
-              <Button>
-                <PlusIcon /> Add {singular.toLowerCase()}
-              </Button>
-            }
-          />
+          <>
+            <ContactFormDialog
+              slug={slug}
+              singular={singular}
+              lookups={clientLookups(lookups)}
+              trigger={
+                <Button>
+                  <PlusIcon /> Add {singular.toLowerCase()}
+                </Button>
+              }
+            />
+            <RefreshButton />
+          </>
         }
         search={
           <FilterBar
@@ -242,7 +246,7 @@ async function Contacts({
                     <TableRow key={c.id}>
                       <TableCell className="max-w-56 truncate pl-4 font-medium">
                         <Link
-                          href={`${base}/contacts/${c.id}`}
+                          href={`${base}/customers/${c.id}`}
                           className="text-info hover:underline"
                         >
                           {c.name}
@@ -276,7 +280,7 @@ async function Contacts({
             {total > 10 && (
               <HideWhileLoading>
                 <TablePagination
-                  pathname={`${base}/contacts`}
+                  pathname={`${base}/customers`}
                   searchParams={sp}
                   page={page}
                   size={size}

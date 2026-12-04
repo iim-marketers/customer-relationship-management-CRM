@@ -114,7 +114,7 @@ async function Appointments({ params, searchParams }: Props) {
       time: fmt.time(a.scheduled_at, tz),
       duration: a.duration_minutes,
       name: who?.name ?? null,
-      href: a.contact ? `${base}/contacts/${a.contact.id}` : a.lead ? `${base}/leads/${a.lead.id}` : null,
+      href: a.contact ? `${base}/customers/${a.contact.id}` : a.lead ? `${base}/leads/${a.lead.id}` : null,
       phone: who?.phone ?? null,
       service: find(lookups.services, a.service_id),
       branch: find(lookups.branches, a.branch_id),

@@ -8,10 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 const NAME_WIDTHS = ["w-28", "w-24", "w-32", "w-20", "w-28", "w-36", "w-24", "w-32"];
 const SERVICE_WIDTHS = ["w-36", "w-24", "w-28", "w-32"];
 
-export function ContactSkeletonRows({ showBranch, dropLast = false }: { showBranch: boolean; dropLast?: boolean }) {
-  const [ref, count] = useFitCount<HTMLTableRowElement>("viewport");
-  return Array.from({ length: dropLast ? Math.max(1, count - 1) : count }).map((_, i) => (
-    <TableRow key={i} ref={i === 0 ? ref : undefined} aria-hidden className="hover:bg-transparent">
+export function ContactSkeletonRows({ showBranch }: { showBranch: boolean }) {
+  const [ref, count, height] = useFitCount<HTMLTableRowElement>("viewport");
+  return Array.from({ length: count }).map((_, i) => (
+    <TableRow key={i} ref={i === 0 ? ref : undefined} aria-hidden className="hover:bg-transparent" style={{ height }}>
       <TableCell className="py-3 pl-4">
         <Skeleton className={`h-3.5 ${NAME_WIDTHS[i % NAME_WIDTHS.length]}`} />
       </TableCell>
@@ -69,7 +69,7 @@ export function ContactsTableSkeleton({ showBranch = false }: { showBranch?: boo
 
 export function ContactsRows({ showBranch, children }: { showBranch: boolean; children: React.ReactNode }) {
   const [pending] = useNavTransition();
-  return pending ? <ContactSkeletonRows showBranch={showBranch} dropLast /> : children;
+  return pending ? <ContactSkeletonRows showBranch={showBranch} /> : children;
 }
 
 export function ContactsBody({ empty, showBranch, children }: { empty: boolean; showBranch: boolean; children: React.ReactNode }) {
