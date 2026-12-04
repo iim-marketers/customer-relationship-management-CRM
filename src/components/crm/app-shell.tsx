@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PageCrumbProvider, usePageCrumb } from "@/components/crm/page-crumb";
 import { useTheme } from "next-themes";
 import { Suspense, use, useState } from "react";
 import { ProjectLogo } from "@/components/crm/project-logo";
@@ -421,18 +422,36 @@ function CurrentPage({
   base: string;
   contactLabel: string;
 }) {
+  const pathname = usePathname();
   const isActive = useActive(base);
+  const crumb = usePageCrumb();
   const current = [
     ...navItems(contactLabel),
     { href: "search", label: "Search" },
   ].find((i) => isActive(i.href));
   if (!current) return null;
+  const href = `${base}/${current.href}`;
+  const nested = pathname !== href;
   return (
     <>
       <span className="text-muted-foreground">/</span>
-      <span className="truncate font-medium text-foreground">
-        {current.label}
-      </span>
+      {nested ? (
+        <Link href={href} className="shrink-0 hover:text-foreground hover:underline">
+          {current.label}
+        </Link>
+      ) : (
+        <span aria-current="page" className="truncate font-medium text-foreground">
+          {current.label}
+        </span>
+      )}
+      {nested && crumb && (
+        <>
+          <span className="text-muted-foreground">/</span>
+          <span aria-current="page" className="truncate font-medium text-foreground">
+            {crumb}
+          </span>
+        </>
+      )}
     </>
   );
 }
@@ -448,6 +467,7 @@ export function AppShell({
   const base = `/p/${project.slug}`;
 
   return (
+    <PageCrumbProvider>
     <SidebarProvider defaultOpen={defaultOpen}>
       <AppSidebar project={project} user={user} alerts={alerts} />
       <SidebarInset className="min-w-0">
@@ -491,5 +511,6 @@ export function AppShell({
         </div>
       </SidebarInset>
     </SidebarProvider>
+    </PageCrumbProvider>
   );
 }

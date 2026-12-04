@@ -16,7 +16,24 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
+export function CallRowLink({ href, className, children }: { href: string; className?: string; children: React.ReactNode }) {
+  const router = useRouter();
+  return (
+    <TableRow
+      className={cn("cursor-pointer", className)}
+      onClick={(e) => {
+        if (!e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest("a,button,[role=dialog],[role=alertdialog]")) return;
+        router.push(href);
+      }}
+    >
+      {children}
+    </TableRow>
+  );
+}
 
 export function CallRowActions({ slug, callId, hasLead, canDelete }: { slug: string; callId: string; hasLead: boolean; canDelete: boolean }) {
   const router = useRouter();

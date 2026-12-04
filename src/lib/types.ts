@@ -111,6 +111,7 @@ export type CallLog = {
   contact_id: string | null;
   contact_name: string | null;
   phone: string;
+  phone_key?: string | null;
   direction: CallDirection;
   status: CallStatus;
   agent_status: string | null;

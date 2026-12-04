@@ -9,6 +9,7 @@ import {
   PhoneIncomingIcon,
   PhoneOutgoingIcon,
   PlayIcon,
+  RepeatIcon,
   RotateCwIcon,
   TriangleAlertIcon,
 } from "lucide-react";
@@ -35,7 +36,7 @@ import type { CallLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CallLogDialog } from "./call-log-dialog";
 import { CallsBody, CallsRows, CallsTableSkeleton, HideWhileLoading } from "./call-logs-loading";
-import { CallRowActions } from "./call-row-actions";
+import { CallRowActions, CallRowLink } from "./call-row-actions";
 
 export const metadata: Metadata = { title: "Call Logs" };
 
@@ -77,7 +78,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   let query = ctx.supabase
     .from("call_logs")
     .select(
-      "id, lead_id, contact_id, contact_name, phone, direction, status, agent_status, handled_by, branch_id, duration_seconds, recording_url, recording_path, remarks, called_at",
+      "id, lead_id, contact_id, contact_name, phone, phone_key, direction, status, agent_status, handled_by, branch_id, duration_seconds, recording_url, recording_path, remarks, called_at",
       { count: "exact" },
     )
     .eq("project_id", ctx.project.id)
@@ -108,7 +109,15 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   const { data, count, error } = await query;
   const calls = (data ?? []) as CallLog[];
   const total = count ?? 0;
-  const recordings = await recordingLinks(ctx.supabase, calls);
+  const keys = [...new Set(calls.map((c) => c.phone_key).filter((k): k is string => !!k && k.length >= 7))];
+  const [recordings, { data: keyRows }] = await Promise.all([
+    recordingLinks(ctx.supabase, calls),
+    keys.length
+      ? ctx.supabase.from("call_logs").select("phone_key").eq("project_id", ctx.project.id).in("phone_key", keys).limit(5000)
+      : Promise.resolve({ data: [] as { phone_key: string }[] }),
+  ]);
+  const callCounts = new Map<string, number>();
+  for (const r of keyRows ?? []) callCounts.set(r.phone_key, (callCounts.get(r.phone_key) ?? 0) + 1);
   const branchName = (id: string | null) => lookups.branches.find((b) => b.id === id)?.name ?? "—";
   const base = `/p/${slug}`;
   const sortProps = { sort: { key: sort.key, dir: sort.dir }, pathname: `${base}/call-logs`, searchParams: sp };
@@ -196,20 +205,23 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                 <CallsRows showBranch={lookups.multiBranch}>
                   {calls.map((c) => {
                     const name = c.contact_name || c.phone;
-                    const href = c.lead_id ? `${base}/leads/${c.lead_id}` : c.contact_id ? `${base}/contacts/${c.contact_id}` : null;
+                    const href = `${base}/call-logs/${c.id}`;
+                    const repeats = (c.phone_key && callCounts.get(c.phone_key)) || 1;
                     const DirectionIcon = c.direction === "incoming" ? PhoneIncomingIcon : PhoneOutgoingIcon;
                     const recording = recordings.get(c.id);
                     const notLead = !c.lead_id && !c.contact_id;
                     return (
-                      <TableRow key={c.id} className={cn(notLead && "bg-amber-500/4 hover:bg-amber-500/8")}>
+                      <CallRowLink key={c.id} href={href} className={cn(notLead && "bg-amber-500/4 hover:bg-amber-500/8")}>
                         <TableCell className={cn("max-w-56 py-2.5 pl-4", notLead && "shadow-[inset_3px_0_0_var(--color-amber-500)]")}>
-                          <div className="truncate font-medium">
-                            {href ? (
-                              <Link href={href} className="hover:underline">
-                                {name}
-                              </Link>
-                            ) : (
-                              name
+                          <div className="flex items-center gap-1.5">
+                            <Link href={href} className="truncate font-medium hover:text-primary hover:underline">
+                              {name}
+                            </Link>
+                            {repeats > 1 && (
+                              <span title={`${repeats} calls with this number`} className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-warning">
+                                <RepeatIcon className="size-3" />
+                                {repeats}
+                              </span>
                             )}
                           </div>
                           {(c.contact_name || notLead) && (
@@ -266,7 +278,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                             <CallRowActions slug={slug} callId={c.id} hasLead={!notLead} canDelete={ctx.canDelete} />
                           </div>
                         </TableCell>
-                      </TableRow>
+                      </CallRowLink>
                     );
                   })}
                 </CallsRows>
