@@ -209,33 +209,33 @@ export function DonutRing({
   );
 }
 
-export function DonutChart({ slices, centerLabel, className }: { slices: Slice[]; centerLabel: string; className?: string }) {
+export function DonutChart({ slices, centerLabel, size, className }: { slices: Slice[]; centerLabel: string; size?: number; className?: string }) {
   const chartId = `chart-${useId().replace(/:/g, "")}`;
   const [active, setActive] = useState<string | null>(null);
-  const total = slices.reduce((s, x) => s + x.value, 0);
 
   return (
-    <div data-chart={chartId} className={cn("flex flex-col gap-5 text-xs sm:flex-row sm:items-center", className)}>
+    <div data-chart={chartId} className={cn("flex flex-col items-center gap-5 text-xs", className)}>
       <ChartStyle id={chartId} config={sliceConfig(slices)} />
-      <DonutRing slices={slices} centerLabel={centerLabel} active={active} onActive={setActive} />
-      <ul className="w-full min-w-0 flex-1 space-y-0.5">
+      <DonutRing slices={slices} centerLabel={centerLabel} active={active} onActive={setActive} size={size} />
+      <ul className="grid w-full divide-x rounded-lg border" style={{ gridTemplateColumns: `repeat(${slices.length}, minmax(0, 1fr))` }}>
         {slices.map((s) => (
           <li
             key={s.key}
             onMouseEnter={() => setActive(s.key)}
             onMouseLeave={() => setActive(null)}
             className={cn(
-              "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-opacity",
+              "flex flex-col items-center gap-1 px-2 py-2.5 text-center transition-opacity first:rounded-l-lg last:rounded-r-lg",
               active === s.key && "bg-muted/60",
               active !== null && active !== s.key && "opacity-50",
             )}
           >
-            <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: `var(--color-${s.key})` }} />
-            <span className="min-w-0 flex-1 truncate" title={s.name}>
-              {s.name}
+            <span className="flex max-w-full items-center gap-1.5 text-muted-foreground">
+              <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: `var(--color-${s.key})` }} />
+              <span className="truncate" title={s.name}>
+                {s.name}
+              </span>
             </span>
-            <span className="font-semibold tabular-nums">{s.value.toLocaleString()}</span>
-            <span className="w-12 text-right text-xs text-muted-foreground tabular-nums">{percent(s.value, total)}</span>
+            <span className="text-lg font-semibold tabular-nums">{s.value.toLocaleString()}</span>
           </li>
         ))}
       </ul>

@@ -100,7 +100,8 @@ export function FilterBar({
   live?: boolean;
   placeholder?: string;
 }) {
-  const { router, pathname, pending, set, reset, facets, params } = useFilters(filters, keep);
+  const state = useFilters(filters, keep);
+  const { router, pathname, pending, facets } = state;
   const search = useLiveSearch();
   const base = pathname.split("/").slice(0, 3).join("/");
 
@@ -167,36 +168,75 @@ export function FilterBar({
         </div>
       </PopoverAnchor>
       <PopoverContent align="start" className="w-(--radix-popover-trigger-width) gap-0 p-0">
-        <div className="flex items-center justify-between border-b px-4 py-2.5">
-          <span className="flex items-center gap-2 text-sm font-semibold">
-            <FilterIcon className="size-4 text-primary" /> Filters
-          </span>
-          {facets.length > 0 && (
-            <button type="button" onClick={reset} className="text-xs font-medium text-info hover:underline">
-              Clear all
-            </button>
+        <FilterPanel filters={filters} state={state} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function FilterPanel({ filters, state }: { filters: FilterDef[]; state: ReturnType<typeof useFilters> }) {
+  const { set, reset, facets, params } = state;
+  return (
+    <>
+      <div className="flex items-center justify-between border-b px-4 py-2.5">
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <FilterIcon className="size-4 text-primary" /> Filters
+        </span>
+        {facets.length > 0 && (
+          <button type="button" onClick={reset} className="text-xs font-medium text-info hover:underline">
+            Clear all
+          </button>
+        )}
+      </div>
+      <div className="grid gap-3 p-4 sm:grid-cols-2">
+        {filters.map((f) => (
+          <label key={f.key} className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">{f.label}</span>
+            <Select value={params.get(f.key) ?? "all"} onValueChange={(v) => set(f.key, v)}>
+              <SelectTrigger className="h-8 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{f.allLabel}</SelectItem>
+                {f.options.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function FilterButton({ filters, keep = [], className }: { filters: FilterDef[]; keep?: string[]; className?: string }) {
+  const state = useFilters(filters, keep);
+  const { pending, facets } = state;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "flex h-9 items-center gap-2 rounded-md border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted aria-expanded:bg-muted",
+            className,
           )}
-        </div>
-        <div className="grid gap-3 p-4 sm:grid-cols-2">
-          {filters.map((f) => (
-            <label key={f.key} className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">{f.label}</span>
-              <Select value={params.get(f.key) ?? "all"} onValueChange={(v) => set(f.key, v)}>
-                <SelectTrigger className="h-8 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{f.allLabel}</SelectItem>
-                  {f.options.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-          ))}
-        </div>
+        >
+          {pending ? <Loader2Icon className="size-4 animate-spin text-muted-foreground" /> : <FilterIcon className="size-4 text-muted-foreground" />}
+          Filters
+          {facets.length > 0 && (
+            <span className="grid size-4.5 place-items-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground tabular-nums">
+              {facets.length}
+            </span>
+          )}
+          <ChevronDownIcon className="size-4 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(32rem,calc(100vw-2rem))] gap-0 p-0">
+        <FilterPanel filters={filters} state={state} />
       </PopoverContent>
     </Popover>
   );

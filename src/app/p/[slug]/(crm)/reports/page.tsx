@@ -1,9 +1,14 @@
 import { io } from "next/cache";
 import { dbError } from "@/lib/errors";
-import { ActivityIcon, CalendarXIcon, ClipboardListIcon, UserCheckIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  CalendarXIcon,
+  ClipboardListIcon,
+  UserCheckIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ActiveFilters, FilterBar } from "@/components/crm/filter-bar";
+import { ActiveFilters, FilterButton } from "@/components/crm/filter-bar";
 import { PageHeader } from "@/components/crm/page-header";
 import { EmptyState, Panel } from "@/components/crm/panel";
 import { StatCard } from "@/components/crm/stat-card";
@@ -35,7 +40,13 @@ type Report = {
   daily: { day: string; count: number; converted: number }[];
 };
 
-export default function ReportsPage({ params, searchParams }: { params: Params; searchParams: Search }) {
+export default function ReportsPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: Search;
+}) {
   return (
     <Suspense fallback={<ReportsSkeleton />}>
       <Reports params={params} searchParams={searchParams} />
@@ -43,7 +54,13 @@ export default function ReportsPage({ params, searchParams }: { params: Params; 
   );
 }
 
-async function Reports({ params, searchParams }: { params: Params; searchParams: Search }) {
+async function Reports({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: Search;
+}) {
   const { slug } = await params;
   const sp = await searchParams;
   const ctx = await getProjectContext(slug);
@@ -65,17 +82,55 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
 
   const filters = [
     ...(lookups.multiBranch
-      ? [{ key: "branch", label: "Branch", allLabel: "All branches", options: lookups.branches.map((b) => ({ value: b.id, label: b.name })) }]
+      ? [
+          {
+            key: "branch",
+            label: "Branch",
+            allLabel: "All branches",
+            options: lookups.branches.map((b) => ({
+              value: b.id,
+              label: b.name,
+            })),
+          },
+        ]
       : []),
-    { key: "assigned", label: "Team member", allLabel: "Everyone", options: lookups.members.map((m) => ({ value: m.user_id, label: m.profile?.full_name || m.profile?.email || "Unknown" })) },
-    { key: "source", label: "Source", allLabel: "All sources", options: lookups.sources.map((s) => ({ value: s.id, label: s.name })) },
-    { key: "service", label: "Service", allLabel: "All services", options: lookups.services.map((s) => ({ value: s.id, label: s.name })) },
-    { key: "range", label: "Date range", allLabel: "All time", options: RANGE_OPTIONS.filter((o) => o.value !== "all").map((o) => ({ ...o })) },
+    {
+      key: "assigned",
+      label: "Team member",
+      allLabel: "Everyone",
+      options: lookups.members.map((m) => ({
+        value: m.user_id,
+        label: m.profile?.full_name || m.profile?.email || "Unknown",
+      })),
+    },
+    {
+      key: "source",
+      label: "Source",
+      allLabel: "All sources",
+      options: lookups.sources.map((s) => ({ value: s.id, label: s.name })),
+    },
+    {
+      key: "service",
+      label: "Service",
+      allLabel: "All services",
+      options: lookups.services.map((s) => ({ value: s.id, label: s.name })),
+    },
+    {
+      key: "range",
+      label: "Date range",
+      allLabel: "All time",
+      options: RANGE_OPTIONS.filter((o) => o.value !== "all").map((o) => ({
+        ...o,
+      })),
+    },
   ];
 
   const header = (
     <>
-      <PageHeader title="Reports & Analytics" description={`Performance overview · ${range.label}`} search={<FilterBar filters={filters} />} />
+      <PageHeader
+        title="Reports & Analytics"
+        actions={<FilterButton filters={filters} />}
+      />
       <ActiveFilters filters={filters} className="-mt-1 mb-4 flex-wrap" />
     </>
   );
@@ -84,17 +139,42 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
     return (
       <>
         {header}
-        <EmptyState>Couldn&apos;t load the report. {error ? dbError(error) : "Please try again."}</EmptyState>
+        <EmptyState>
+          Couldn&apos;t load the report.{" "}
+          {error ? dbError(error) : "Please try again."}
+        </EmptyState>
       </>
     );
   }
 
-  const trend = buildTrend(r.daily, range.from ? ymdInTz(range.from, ctx.tz) : null, range.to ? addDaysYmd(ymdInTz(range.to, ctx.tz), -1) : ymdInTz(now, ctx.tz));
-  const otherAppointments = Math.max(0, r.appointments - r.completed - r.no_show);
+  const trend = buildTrend(
+    r.daily,
+    range.from ? ymdInTz(range.from, ctx.tz) : null,
+    range.to ? addDaysYmd(ymdInTz(range.to, ctx.tz), -1) : ymdInTz(now, ctx.tz),
+  );
+  const otherAppointments = Math.max(
+    0,
+    r.appointments - r.completed - r.no_show,
+  );
   const appointmentSlices: Slice[] = [
-    { key: "completed", name: "Completed", value: r.completed, color: STATUS.good },
-    { key: "noshow", name: "No-show", value: r.no_show, color: STATUS.critical },
-    { key: "other", name: "Scheduled & other", value: otherAppointments, color: NEUTRAL },
+    {
+      key: "completed",
+      name: "Completed",
+      value: r.completed,
+      color: STATUS.good,
+    },
+    {
+      key: "noshow",
+      name: "No-show",
+      value: r.no_show,
+      color: STATUS.critical,
+    },
+    {
+      key: "other",
+      name: "Scheduled & other",
+      value: otherAppointments,
+      color: NEUTRAL,
+    },
   ];
 
   return (
@@ -102,10 +182,34 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
       {header}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total leads" value={r.total_leads.toLocaleString()} hint="In selected scope" icon={ClipboardListIcon} tone="primary" />
-        <StatCard label="Conversion rate" value={percent(r.converted, r.total_leads)} hint={`${r.converted.toLocaleString()} of ${r.total_leads.toLocaleString()} leads converted`} icon={ActivityIcon} tone="success" />
-        <StatCard label="No-show rate" value={percent(r.no_show, r.appointments)} hint={`${r.no_show} of ${r.appointments} appointments`} icon={CalendarXIcon} tone="warning" />
-        <StatCard label={`New ${ctx.project.contact_label.toLowerCase()}`} value={r.total_contacts.toLocaleString()} hint="Added in this period" icon={UserCheckIcon} tone="info" />
+        <StatCard
+          label="Total leads"
+          value={r.total_leads.toLocaleString()}
+          hint="In selected scope"
+          icon={ClipboardListIcon}
+          tone="primary"
+        />
+        <StatCard
+          label="Conversion rate"
+          value={percent(r.converted, r.total_leads)}
+          hint={`${r.converted.toLocaleString()} of ${r.total_leads.toLocaleString()} leads converted`}
+          icon={ActivityIcon}
+          tone="success"
+        />
+        <StatCard
+          label="No-show rate"
+          value={percent(r.no_show, r.appointments)}
+          hint={`${r.no_show} of ${r.appointments} appointments`}
+          icon={CalendarXIcon}
+          tone="warning"
+        />
+        <StatCard
+          label={`New ${ctx.project.contact_label.toLowerCase()}`}
+          value={r.total_contacts.toLocaleString()}
+          hint="Added in this period"
+          icon={UserCheckIcon}
+          tone="info"
+        />
       </div>
 
       <Panel
@@ -114,31 +218,87 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
         action={
           trend.points.length > 0 && (
             <span className="text-xs text-muted-foreground">
-              {GRAIN_LABEL[trend.grain]} · <span className="font-medium text-foreground tabular-nums">{r.total_leads.toLocaleString()}</span> leads ·{" "}
-              <span className="font-medium text-foreground tabular-nums">{r.converted.toLocaleString()}</span> converted
+              {GRAIN_LABEL[trend.grain]} ·{" "}
+              <span className="font-medium text-foreground tabular-nums">
+                {r.total_leads.toLocaleString()}
+              </span>{" "}
+              leads ·{" "}
+              <span className="font-medium text-foreground tabular-nums">
+                {r.converted.toLocaleString()}
+              </span>{" "}
+              converted
             </span>
           )
         }
       >
-        {trend.points.length === 0 ? <EmptyState>No leads in this scope.</EmptyState> : <TrendChart data={trend.points} grain={trend.grain} />}
+        {trend.points.length === 0 ? (
+          <EmptyState>No leads in this scope.</EmptyState>
+        ) : (
+          <TrendChart data={trend.points} grain={trend.grain} />
+        )}
       </Panel>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-5">
-        <Panel title="Pipeline by stage" className="lg:col-span-3" action={<PanelNote>{r.total_leads.toLocaleString()} leads</PanelNote>}>
-          {r.funnel.length === 0 ? <EmptyState>No pipeline stages yet.</EmptyState> : <StageChart stages={r.funnel} total={r.total_leads} />}
+        <Panel
+          title="Pipeline by stage"
+          className="lg:col-span-3"
+          action={<PanelNote>{r.total_leads.toLocaleString()} leads</PanelNote>}
+        >
+          {r.funnel.length === 0 ? (
+            <EmptyState>No pipeline stages yet.</EmptyState>
+          ) : (
+            <StageChart stages={r.funnel} total={r.total_leads} />
+          )}
         </Panel>
 
-        <Panel title="Appointment outcomes" className="lg:col-span-2" action={<PanelNote>{percent(r.completed, r.appointments)} completed</PanelNote>}>
-          {r.appointments === 0 ? <EmptyState>No appointments in this scope.</EmptyState> : <DonutChart slices={appointmentSlices} centerLabel="appointments" />}
+        <Panel
+          title="Appointment outcomes"
+          className="flex flex-col lg:col-span-2"
+          bodyClassName="flex flex-1 items-center"
+          action={
+            <PanelNote>
+              {percent(r.completed, r.appointments)} completed
+            </PanelNote>
+          }
+        >
+          {r.appointments === 0 ? (
+            <EmptyState className="w-full">No appointments in this scope.</EmptyState>
+          ) : (
+            <DonutChart slices={appointmentSlices} centerLabel="appointments" size={176} className="w-full" />
+          )}
         </Panel>
       </div>
 
-      <Panel title="Lead sources" className="mb-4" action={<PanelNote>{r.sources.length} sources</PanelNote>}>
-        {r.sources.length === 0 ? <EmptyState>No leads in this scope.</EmptyState> : <SourceBreakdown {...sourceBreakdown(r.sources, lookups.sources.map((s) => s.name))} />}
+      <Panel
+        title="Lead sources"
+        className="mb-4"
+        action={<PanelNote>{r.sources.length} sources</PanelNote>}
+      >
+        {r.sources.length === 0 ? (
+          <EmptyState>No leads in this scope.</EmptyState>
+        ) : (
+          <SourceBreakdown
+            {...sourceBreakdown(
+              r.sources,
+              lookups.sources.map((s) => s.name),
+            )}
+          />
+        )}
       </Panel>
 
-      <Panel title="Team performance" action={<PanelNote>{r.team.length} members</PanelNote>}>
-        {r.team.length === 0 ? <EmptyState>No leads in this scope.</EmptyState> : <ConversionList rows={r.team} label="Team member" noun="team members" />}
+      <Panel
+        title="Team performance"
+        action={<PanelNote>{r.team.length} members</PanelNote>}
+      >
+        {r.team.length === 0 ? (
+          <EmptyState>No leads in this scope.</EmptyState>
+        ) : (
+          <ConversionList
+            rows={r.team}
+            label="Team member"
+            noun="team members"
+          />
+        )}
       </Panel>
     </>
   );
@@ -148,7 +308,11 @@ const GRAIN_LABEL = { day: "Daily", week: "Weekly", month: "Monthly" } as const;
 const MAX_SLICES = 7;
 
 function PanelNote({ children }: { children: React.ReactNode }) {
-  return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
+  return (
+    <span className="text-xs text-muted-foreground tabular-nums">
+      {children}
+    </span>
+  );
 }
 
 function sourceBreakdown(rows: Row[], names: string[]) {
@@ -164,14 +328,29 @@ function sourceBreakdown(rows: Row[], names: string[]) {
   const slices: Slice[] = shown.map((r) => {
     const i = own(r.name) ?? free.shift()!;
     groupOf.set(r.name, `src${i}`);
-    return { key: `src${i}`, name: r.name, value: r.count, color: SERIES[i], note: `${percent(r.converted, r.count)} converted` };
+    return {
+      key: `src${i}`,
+      name: r.name,
+      value: r.count,
+      color: SERIES[i],
+      note: `${percent(r.converted, r.count)} converted`,
+    };
   });
   const rest = rows.filter((r) => !groupOf.has(r.name));
   if (rest.length) {
     const count = rest.reduce((s, r) => s + r.count, 0);
-    slices.push({ key: "other", name: `Other (${rest.length})`, value: count, color: NEUTRAL, note: `${rest.length} smaller sources` });
+    slices.push({
+      key: "other",
+      name: `Other (${rest.length})`,
+      value: count,
+      color: NEUTRAL,
+      note: `${rest.length} smaller sources`,
+    });
   }
-  return { slices, rows: rows.map((r) => ({ ...r, group: groupOf.get(r.name) ?? "other" })) };
+  return {
+    slices,
+    rows: rows.map((r) => ({ ...r, group: groupOf.get(r.name) ?? "other" })),
+  };
 }
 
 function ReportsSkeleton() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownIcon, ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { type ChartConfig, ChartStyle } from "@/components/ui/chart";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -9,15 +9,12 @@ import { DonutRing, type Slice, sliceConfig } from "./charts";
 import { SERIES } from "./palette";
 
 export type BreakdownRow = { name: string; count: number; converted: number };
-type ListRow = BreakdownRow & { group?: string; swatch?: string };
-type SortKey = "count" | "rate";
+type ListRow = BreakdownRow & { group?: string; swatch?: string; tag?: string };
 
 const convConfig = {
   converted: { label: "Converted", theme: SERIES[1] },
   open: { label: "Not converted", theme: SERIES[0] },
 } satisfies ChartConfig;
-
-const rate = (r: BreakdownRow) => (r.count ? r.converted / r.count : 0);
 
 function Key({ token, label }: { token: string; label: string }) {
   return (
@@ -28,25 +25,11 @@ function Key({ token, label }: { token: string; label: string }) {
   );
 }
 
-function SortButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn("flex items-center justify-end gap-0.5 uppercase hover:text-foreground", active && "text-foreground")}
-    >
-      {children}
-      <ArrowDownIcon className={cn("size-3", !active && "opacity-0")} />
-    </button>
-  );
-}
-
 function SplitBar({ count, converted, max, className }: { count: number; converted: number; max: number; className?: string }) {
   const open = count - converted;
   return (
     <div className={cn("flex h-2.5", className)}>
-      <div className="flex gap-0.5 overflow-hidden rounded-r-[4px]" style={{ width: `${count ? Math.max(1.5, (count / max) * 100) : 0}%` }}>
+      <div className="flex gap-0.5 overflow-hidden rounded-r-lg" style={{ width: `${count ? Math.max(1.5, (count / max) * 100) : 0}%` }}>
         {converted > 0 && <span className="min-w-0.5 basis-0" style={{ flexGrow: converted, backgroundColor: "var(--color-converted)" }} />}
         {open > 0 && <span className="min-w-0.5 basis-0" style={{ flexGrow: open, backgroundColor: "var(--color-open)" }} />}
       </div>
@@ -72,12 +55,8 @@ export function ConversionList({
   onActive?: (group: string | null) => void;
 }) {
   const chartId = `chart-${useId().replace(/:/g, "")}`;
-  const [sort, setSort] = useState<SortKey>("count");
   const [expanded, setExpanded] = useState(false);
-  const sorted = useMemo(
-    () => [...rows].sort((a, b) => (sort === "count" ? b.count - a.count : rate(b) - rate(a) || b.count - a.count)),
-    [rows, sort],
-  );
+  const sorted = useMemo(() => [...rows].sort((a, b) => b.count - a.count), [rows]);
   const visible = expanded ? sorted : sorted.slice(0, limit);
   const max = Math.max(1, ...rows.map((r) => r.count));
   const withShare = total !== undefined;
@@ -94,13 +73,9 @@ export function ConversionList({
           <Key token="converted" label="Converted" />
           <Key token="open" label="Not converted" />
         </span>
-        <SortButton active={sort === "count"} onClick={() => setSort("count")}>
-          Leads
-        </SortButton>
+        <span className="text-right">Leads</span>
         {withShare && <span className="text-right">Share</span>}
-        <SortButton active={sort === "rate"} onClick={() => setSort("rate")}>
-          Conv.
-        </SortButton>
+        <span className="text-right">Conv.</span>
       </div>
 
       <ul className="mt-1 space-y-0.5">
@@ -125,16 +100,35 @@ export function ConversionList({
                     <span className="flex min-w-0 items-center gap-2">
                       {r.swatch && <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: r.swatch }} />}
                       <span className="truncate font-medium">{r.name}</span>
+                      {r.tag && (
+                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] leading-none font-medium text-muted-foreground">{r.tag}</span>
+                      )}
                     </span>
-                    <SplitBar count={r.count} converted={r.converted} max={max} className="order-last col-span-full sm:order-none sm:col-span-1" />
+                    <SplitBar count={r.count} converted={r.converted} max={max} className="order-last col-span-full sm:order-0 sm:col-span-1" />
                     <span className="text-right font-semibold tabular-nums">{r.count.toLocaleString()}</span>
                     {withShare && <span className="text-right text-xs text-muted-foreground tabular-nums">{percent(r.count, total)}</span>}
                     <span className={cn("text-right tabular-nums", !r.converted && "text-muted-foreground")}>{percent(r.converted, r.count)}</span>
                   </div>
                 </TooltipTrigger>
-                <TooltipContent side="top">
-                  <span className="font-medium">{r.name}</span> · {r.count.toLocaleString()} leads · {r.converted.toLocaleString()} converted (
-                  {percent(r.converted, r.count)})
+                <TooltipContent side="top" className="block min-w-44 px-3 py-2">
+                  <div className="mb-1.5 font-semibold">{r.name}</div>
+                  <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+                    <dt className="opacity-70">Leads</dt>
+                    <dd className="text-right font-medium tabular-nums">{r.count.toLocaleString()}</dd>
+                    {withShare && (
+                      <>
+                        <dt className="opacity-70">Share</dt>
+                        <dd className="text-right font-medium tabular-nums">{percent(r.count, total)}</dd>
+                      </>
+                    )}
+                    <dt className="opacity-70">Converted</dt>
+                    <dd className="text-right font-medium tabular-nums">{r.converted.toLocaleString()}</dd>
+                    <dt className="opacity-70">Not converted</dt>
+                    <dd className="text-right font-medium tabular-nums">{(r.count - r.converted).toLocaleString()}</dd>
+                    <dt className="opacity-70">Conversion rate</dt>
+                    <dd className="text-right font-medium tabular-nums">{percent(r.converted, r.count)}</dd>
+                  </dl>
+                  {r.tag === "Other" && <p className="mt-1.5 border-t border-background/20 pt-1.5 opacity-70">Grouped as “Other” in the chart</p>}
                 </TooltipContent>
               </Tooltip>
             </li>
@@ -169,7 +163,7 @@ export function SourceBreakdown({ slices, rows }: { slices: Slice[]; rows: (Brea
       <DonutRing slices={slices} centerLabel="leads" active={active} onActive={setActive} size={200} />
       <div className="min-w-0 flex-1">
         <ConversionList
-          rows={rows.map((r) => ({ ...r, swatch: `var(--color-${r.group})` }))}
+          rows={rows.map((r) => ({ ...r, swatch: `var(--color-${r.group})`, tag: r.group === "other" ? "Other" : undefined }))}
           total={total}
           label="Source"
           noun="sources"
