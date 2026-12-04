@@ -8,12 +8,13 @@ import { PageHeader } from "@/components/crm/page-header";
 import { EmptyState, Panel } from "@/components/crm/panel";
 import { StatCard } from "@/components/crm/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { addDaysYmd, RANGE_OPTIONS, resolveRange, ymdInTz } from "@/lib/dates";
 import { getLookups, getProjectContext } from "@/lib/project";
 import { percent } from "@/lib/utils";
-import { BreakdownTable } from "./breakdown-table";
-import { TrendChart } from "./trend-chart";
+import { BreakdownPanel } from "./breakdown-panel";
+import { DonutChart, type Slice, StageChart, TrendChart } from "./charts";
+import { NEUTRAL, SERIES, STATUS } from "./palette";
+import { buildTrend } from "./trend";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -89,117 +90,88 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
     );
   }
 
-  const daily = fillDays(r.daily, range.from ? ymdInTz(range.from, ctx.tz) : null, range.to ? addDaysYmd(ymdInTz(range.to, ctx.tz), -1) : ymdInTz(now, ctx.tz));
-  const funnelMax = Math.max(1, ...r.funnel.map((f) => f.count));
-  const sourceMax = Math.max(1, ...r.sources.map((s) => s.count));
+  const trend = buildTrend(r.daily, range.from ? ymdInTz(range.from, ctx.tz) : null, range.to ? addDaysYmd(ymdInTz(range.to, ctx.tz), -1) : ymdInTz(now, ctx.tz));
+  const otherAppointments = Math.max(0, r.appointments - r.completed - r.no_show);
+  const appointmentSlices: Slice[] = [
+    { key: "completed", name: "Completed", value: r.completed, color: STATUS.good },
+    { key: "noshow", name: "No-show", value: r.no_show, color: STATUS.critical },
+    { key: "other", name: "Scheduled & other", value: otherAppointments, color: NEUTRAL },
+  ];
 
   return (
     <>
       {header}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Conversion rate" value={percent(r.converted, r.total_leads)} hint="Leads converted" icon={ActivityIcon} tone="muted" />
-        <StatCard label="No-show rate" value={percent(r.no_show, r.appointments)} hint={`${r.no_show} of ${r.appointments} appointments`} icon={CalendarXIcon} tone="muted" />
-        <StatCard label="Total leads" value={r.total_leads} hint="In selected scope" icon={ClipboardListIcon} tone="muted" />
-        <StatCard label={`Total ${ctx.project.contact_label.toLowerCase()}`} value={r.total_contacts} hint="Added in this period" icon={UserCheckIcon} tone="muted" />
+        <StatCard label="Total leads" value={r.total_leads.toLocaleString()} hint="In selected scope" icon={ClipboardListIcon} tone="primary" />
+        <StatCard label="Conversion rate" value={percent(r.converted, r.total_leads)} hint={`${r.converted.toLocaleString()} of ${r.total_leads.toLocaleString()} leads converted`} icon={ActivityIcon} tone="success" />
+        <StatCard label="No-show rate" value={percent(r.no_show, r.appointments)} hint={`${r.no_show} of ${r.appointments} appointments`} icon={CalendarXIcon} tone="warning" />
+        <StatCard label={`New ${ctx.project.contact_label.toLowerCase()}`} value={r.total_contacts.toLocaleString()} hint="Added in this period" icon={UserCheckIcon} tone="info" />
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
-        <Panel title="Lead conversion funnel">
-          {r.funnel.length === 0 ? (
-            <EmptyState>No pipeline stages yet.</EmptyState>
-          ) : (
-            <MeterList
-              rows={r.funnel.map((f) => ({ name: f.name, value: f.count, color: f.color, detail: `${f.count} leads · ${percent(f.count, r.total_leads)} of total` }))}
-              max={funnelMax}
-            />
-          )}
+      <Panel
+        title="Leads over time"
+        className="mb-4"
+        action={
+          trend.points.length > 0 && (
+            <span className="text-xs text-muted-foreground">
+              {GRAIN_LABEL[trend.grain]} · <span className="font-medium text-foreground tabular-nums">{r.total_leads.toLocaleString()}</span> leads ·{" "}
+              <span className="font-medium text-foreground tabular-nums">{r.converted.toLocaleString()}</span> converted
+            </span>
+          )
+        }
+      >
+        {trend.points.length === 0 ? <EmptyState>No leads in this scope.</EmptyState> : <TrendChart data={trend.points} grain={trend.grain} />}
+      </Panel>
+
+      <div className="mb-4 grid gap-4 lg:grid-cols-5">
+        <Panel title="Pipeline by stage" className="lg:col-span-3" action={<PanelNote>{r.total_leads.toLocaleString()} leads</PanelNote>}>
+          {r.funnel.length === 0 ? <EmptyState>No pipeline stages yet.</EmptyState> : <StageChart stages={r.funnel} total={r.total_leads} />}
         </Panel>
 
-        <Panel title="Lead source breakdown">
+        <Panel title="Appointment outcomes" className="lg:col-span-2" action={<PanelNote>{percent(r.completed, r.appointments)} completed</PanelNote>}>
+          {r.appointments === 0 ? <EmptyState>No appointments in this scope.</EmptyState> : <DonutChart slices={appointmentSlices} centerLabel="appointments" />}
+        </Panel>
+      </div>
+
+      <div className="mb-4 grid gap-4 lg:grid-cols-5">
+        <Panel title="Lead sources" className="lg:col-span-2" action={<PanelNote>{r.sources.length} sources</PanelNote>}>
           {r.sources.length === 0 ? (
             <EmptyState>No leads in this scope.</EmptyState>
           ) : (
-            <MeterList
-              rows={r.sources.map((s) => ({
-                name: s.name,
-                value: s.count,
-                suffix: percent(s.count, r.total_leads),
-                detail: `${s.count} leads · ${s.converted} converted (${percent(s.converted, s.count)})`,
-              }))}
-              max={sourceMax}
-            />
+            <DonutChart slices={sourceSlices(r.sources, lookups.sources.map((s) => s.name))} centerLabel="leads" />
           )}
         </Panel>
+        <BreakdownPanel title="Service breakdown" rows={r.services} label="Service" noun="services" className="lg:col-span-3" />
       </div>
 
-      <Panel title="Leads over time" className="mb-4">
-        {daily.length === 0 ? <EmptyState>No leads in this scope.</EmptyState> : <TrendChart data={daily} />}
-      </Panel>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Service breakdown" bodyClassName="p-0">
-          <BreakdownTable rows={r.services} label="Service" noun="services" />
-        </Panel>
-        <Panel title="Team performance" bodyClassName="p-0">
-          <BreakdownTable rows={r.team} label="Team member" noun="team members" />
-        </Panel>
-      </div>
+      <BreakdownPanel title="Team performance" rows={r.team} label="Team member" noun="team members" />
     </>
   );
 }
 
-function MeterList({
-  rows,
-  max,
-}: {
-  rows: { name: string; value: number; color?: string; suffix?: string; detail: string }[];
-  max: number;
-}) {
-  return (
-    <ul className="space-y-2.5">
-      {rows.map((row) => (
-        <li key={row.name}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3 rounded-md px-1 py-0.5 hover:bg-muted/50 sm:grid-cols-[10rem_1fr_auto]">
-                <span className="truncate text-right text-sm text-muted-foreground">{row.name}</span>
-                <span className="h-3 overflow-hidden rounded-full bg-muted">
-                  <span
-                    className="block h-full rounded-full bg-primary"
-                    style={{
-                      width: `${row.value ? Math.max(2, (row.value / max) * 100) : 0}%`,
-                      ...(row.color ? { backgroundColor: row.color } : {}),
-                    }}
-                  />
-                </span>
-                <span className="min-w-16 text-right text-sm font-semibold tabular-nums">
-                  {row.value}
-                  {row.suffix && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{row.suffix}</span>}
-                </span>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              <span className="font-medium">{row.name}</span> · {row.detail}
-            </TooltipContent>
-          </Tooltip>
-        </li>
-      ))}
-    </ul>
-  );
+const GRAIN_LABEL = { day: "Daily", week: "Weekly", month: "Monthly" } as const;
+const MAX_SLICES = 6;
+
+function PanelNote({ children }: { children: React.ReactNode }) {
+  return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
-function fillDays(rows: Report["daily"], from: string | null, to: string) {
-  if (rows.length === 0) return [];
-  const byDay = new Map(rows.map((r) => [r.day, r]));
-  const start = from ?? rows[0].day;
-  const end = to < rows[rows.length - 1].day ? rows[rows.length - 1].day : to;
-  const out: Report["daily"] = [];
-  for (let d = start, i = 0; d <= end && i < 366; d = addDaysYmd(d, 1), i++) {
-    const hit = byDay.get(d);
-    out.push({ day: d, count: hit?.count ?? 0, converted: hit?.converted ?? 0 });
+function sourceSlices(rows: Row[], names: string[]): Slice[] {
+  const slot = new Map(names.map((n, i) => [n, i]));
+  const colored = rows.filter((r) => (slot.get(r.name) ?? SERIES.length) < SERIES.length);
+  const shown = colored.slice(0, rows.length > MAX_SLICES ? MAX_SLICES - 1 : MAX_SLICES);
+  const rest = rows.filter((r) => !shown.includes(r));
+  const slices: Slice[] = shown.map((r) => {
+    const i = slot.get(r.name)!;
+    return { key: `src${i}`, name: r.name, value: r.count, color: SERIES[i], note: `${percent(r.converted, r.count)} converted` };
+  });
+  if (rest.length) {
+    const count = rest.reduce((s, r) => s + r.count, 0);
+    const converted = rest.reduce((s, r) => s + r.converted, 0);
+    slices.push({ key: "other", name: rest.length === 1 ? rest[0].name : `Other (${rest.length})`, value: count, color: NEUTRAL, note: `${percent(converted, count)} converted` });
   }
-  return out.length >= 366 ? rows : out;
+  return slices;
 }
 
 function ReportsSkeleton() {
@@ -212,9 +184,10 @@ function ReportsSkeleton() {
           <Skeleton key={i} className="h-28 rounded-lg" />
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Skeleton className="h-72 rounded-lg" />
-        <Skeleton className="h-72 rounded-lg" />
+      <Skeleton className="h-88 rounded-lg" />
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Skeleton className="h-72 rounded-lg lg:col-span-3" />
+        <Skeleton className="h-72 rounded-lg lg:col-span-2" />
       </div>
     </div>
   );
