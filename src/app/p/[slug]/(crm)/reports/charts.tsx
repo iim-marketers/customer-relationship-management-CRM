@@ -4,7 +4,6 @@ import { useId, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, type BarShapeProps, CartesianGrid, LabelList, type LabelProps, Pie, PieChart, Rectangle, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartStyle, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { cn, percent } from "@/lib/utils";
-import type { BreakdownRow } from "./breakdown-table";
 import { SERIES, type Swatch } from "./palette";
 import type { Grain, TrendPoint } from "./trend";
 
@@ -143,62 +142,82 @@ export function StageChart({ stages, total }: { stages: StageRow[]; total: numbe
 
 export type Slice = { key: string; name: string; value: number; color: Swatch; note?: string };
 
-export function DonutChart({ slices, centerLabel, className }: { slices: Slice[]; centerLabel: string; className?: string }) {
-  const chartId = `chart-${useId().replace(/:/g, "")}`;
-  const [active, setActive] = useState<string | null>(null);
+export function sliceConfig(slices: Slice[]) {
+  return Object.fromEntries(slices.map((s) => [s.key, { label: s.name, theme: s.color }])) satisfies ChartConfig;
+}
+
+export function DonutRing({
+  slices,
+  centerLabel,
+  active,
+  onActive,
+  size = 176,
+}: {
+  slices: Slice[];
+  centerLabel: string;
+  active: string | null;
+  onActive: (key: string | null) => void;
+  size?: number;
+}) {
   const total = slices.reduce((s, x) => s + x.value, 0);
-  const config = Object.fromEntries(slices.map((s) => [s.key, { label: s.name, theme: s.color }])) satisfies ChartConfig;
   const pieData = slices
     .filter((s) => s.value > 0)
     .map((s) => ({ ...s, fill: `var(--color-${s.key})`, fillOpacity: active === null || active === s.key ? 1 : 0.3 }));
 
   return (
-    <div
-      data-chart={chartId}
-      className={cn("flex flex-col gap-5 text-xs sm:flex-row sm:items-center [&_.recharts-sector]:outline-hidden [&_.recharts-surface]:outline-hidden", className)}
-    >
-      <ChartStyle id={chartId} config={config} />
-      <div className="relative mx-auto size-44 shrink-0">
-        <PieChart width={176} height={176}>
-          <ChartTooltip
-            cursor={false}
-            wrapperStyle={{ zIndex: 10 }}
-            content={({ active: on, payload }) => {
-              const s = on ? (payload?.[0]?.payload as Slice | undefined) : undefined;
-              if (!s) return null;
-              return (
-                <TipCard
-                  title={s.name}
-                  rows={[
-                    { label: "Count", value: s.value.toLocaleString(), color: `var(--color-${s.key})` },
-                    { label: "Share", value: percent(s.value, total) },
-                    ...(s.note ? [{ label: "Detail", value: s.note }] : []),
-                  ]}
-                />
-              );
-            }}
-          />
-          <Pie
-            data={pieData}
-            dataKey="value"
-            nameKey="name"
-            innerRadius={58}
-            outerRadius={86}
-            cornerRadius={4}
-            paddingAngle={pieData.length > 1 ? 2 : 0}
-            stroke="none"
-            startAngle={90}
-            endAngle={-270}
-            onMouseEnter={(_, i) => setActive(pieData[i]?.key ?? null)}
-            onMouseLeave={() => setActive(null)}
-            isAnimationActive={false}
-          />
-        </PieChart>
-        <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-          <div className="text-2xl font-semibold tracking-tight">{total.toLocaleString()}</div>
-          <div className="text-xs text-muted-foreground">{centerLabel}</div>
-        </div>
+    <div className="relative mx-auto shrink-0 [&_.recharts-sector]:outline-hidden [&_.recharts-surface]:outline-hidden" style={{ width: size, height: size }}>
+      <PieChart width={size} height={size}>
+        <ChartTooltip
+          cursor={false}
+          wrapperStyle={{ zIndex: 10 }}
+          content={({ active: on, payload }) => {
+            const s = on ? (payload?.[0]?.payload as Slice | undefined) : undefined;
+            if (!s) return null;
+            return (
+              <TipCard
+                title={s.name}
+                rows={[
+                  { label: "Count", value: s.value.toLocaleString(), color: `var(--color-${s.key})` },
+                  { label: "Share", value: percent(s.value, total) },
+                  ...(s.note ? [{ label: "Detail", value: s.note }] : []),
+                ]}
+              />
+            );
+          }}
+        />
+        <Pie
+          data={pieData}
+          dataKey="value"
+          nameKey="name"
+          innerRadius={Math.round(size * 0.33)}
+          outerRadius={Math.round(size * 0.49)}
+          cornerRadius={4}
+          paddingAngle={pieData.length > 1 ? 2 : 0}
+          stroke="none"
+          startAngle={90}
+          endAngle={-270}
+          onMouseEnter={(_, i) => onActive(pieData[i]?.key ?? null)}
+          onMouseLeave={() => onActive(null)}
+          isAnimationActive={false}
+        />
+      </PieChart>
+      <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+        <div className="text-2xl font-semibold tracking-tight">{total.toLocaleString()}</div>
+        <div className="text-xs text-muted-foreground">{centerLabel}</div>
       </div>
+    </div>
+  );
+}
+
+export function DonutChart({ slices, centerLabel, className }: { slices: Slice[]; centerLabel: string; className?: string }) {
+  const chartId = `chart-${useId().replace(/:/g, "")}`;
+  const [active, setActive] = useState<string | null>(null);
+  const total = slices.reduce((s, x) => s + x.value, 0);
+
+  return (
+    <div data-chart={chartId} className={cn("flex flex-col gap-5 text-xs sm:flex-row sm:items-center", className)}>
+      <ChartStyle id={chartId} config={sliceConfig(slices)} />
+      <DonutRing slices={slices} centerLabel={centerLabel} active={active} onActive={setActive} />
       <ul className="w-full min-w-0 flex-1 space-y-0.5">
         {slices.map((s) => (
           <li
@@ -212,9 +231,8 @@ export function DonutChart({ slices, centerLabel, className }: { slices: Slice[]
             )}
           >
             <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: `var(--color-${s.key})` }} />
-            <span className="min-w-0 flex-1" title={s.name}>
-              <span className="block truncate">{s.name}</span>
-              {s.note && <span className="block truncate text-xs text-muted-foreground">{s.note}</span>}
+            <span className="min-w-0 flex-1 truncate" title={s.name}>
+              {s.name}
             </span>
             <span className="font-semibold tabular-nums">{s.value.toLocaleString()}</span>
             <span className="w-12 text-right text-xs text-muted-foreground tabular-nums">{percent(s.value, total)}</span>
@@ -222,59 +240,5 @@ export function DonutChart({ slices, centerLabel, className }: { slices: Slice[]
         ))}
       </ul>
     </div>
-  );
-}
-
-const convConfig = {
-  converted: { label: "Converted", theme: SERIES[1] },
-  open: { label: "Not converted", theme: SERIES[0] },
-} satisfies ChartConfig;
-
-const MAX_BARS = 8;
-
-export function ConversionChart({ rows }: { rows: BreakdownRow[] }) {
-  const sorted = [...rows].sort((a, b) => b.count - a.count);
-  const head = sorted.length > MAX_BARS ? sorted.slice(0, MAX_BARS - 1) : sorted;
-  const tail = sorted.slice(head.length);
-  const folded = tail.length
-    ? [...head, { name: `Other (${tail.length})`, count: tail.reduce((s, r) => s + r.count, 0), converted: tail.reduce((s, r) => s + r.converted, 0) }]
-    : head;
-  const data = folded.map((r) => ({
-    ...r,
-    open: r.count - r.converted,
-    rate: percent(r.converted, r.count),
-    tip: `${r.count.toLocaleString()} · ${percent(r.converted, r.count)}`,
-  }));
-
-  return (
-    <ChartContainer config={convConfig} className="aspect-auto w-full" style={{ height: data.length * ROW_HEIGHT + 36 }}>
-      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 84, left: 0, bottom: 0 }} barCategoryGap={8}>
-        <XAxis type="number" hide domain={[0, "dataMax"]} />
-        <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={128} tick={<CategoryTick />} />
-        <ChartTooltip
-          cursor={{ fill: "var(--muted)", fillOpacity: 0.6 }}
-          content={({ active, payload }) => {
-            const row = active ? (payload?.[0]?.payload as (typeof data)[number] | undefined) : undefined;
-            if (!row) return null;
-            return (
-              <TipCard
-                title={row.name}
-                rows={[
-                  { label: "Leads", value: row.count.toLocaleString() },
-                  { label: "Converted", value: row.converted.toLocaleString(), color: "var(--color-converted)" },
-                  { label: "Not converted", value: row.open.toLocaleString(), color: "var(--color-open)" },
-                  { label: "Conversion rate", value: row.rate },
-                ]}
-              />
-            );
-          }}
-        />
-        <ChartLegend verticalAlign="top" content={<ChartLegendContent className="justify-start pt-0 pb-3 sm:pl-32" />} />
-        <Bar dataKey="converted" stackId="a" fill="var(--color-converted)" maxBarSize={24} stroke="var(--card)" strokeWidth={2} isAnimationActive={false} />
-        <Bar dataKey="open" stackId="a" fill="var(--color-open)" maxBarSize={24} radius={[0, 4, 4, 0]} stroke="var(--card)" strokeWidth={2} isAnimationActive={false}>
-          <LabelList dataKey="tip" content={EndLabel} />
-        </Bar>
-      </BarChart>
-    </ChartContainer>
   );
 }

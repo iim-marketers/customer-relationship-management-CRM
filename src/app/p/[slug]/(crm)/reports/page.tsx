@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { addDaysYmd, RANGE_OPTIONS, resolveRange, ymdInTz } from "@/lib/dates";
 import { getLookups, getProjectContext } from "@/lib/project";
 import { percent } from "@/lib/utils";
-import { BreakdownPanel } from "./breakdown-panel";
+import { ConversionList, SourceBreakdown } from "./breakdown";
 import { DonutChart, type Slice, StageChart, TrendChart } from "./charts";
 import { NEUTRAL, SERIES, STATUS } from "./palette";
 import { buildTrend } from "./trend";
@@ -31,7 +31,6 @@ type Report = {
   completed: number;
   funnel: { name: string; color: string; kind: string; count: number }[];
   sources: Row[];
-  services: Row[];
   team: Row[];
   daily: { day: string; count: number; converted: number }[];
 };
@@ -134,44 +133,45 @@ async function Reports({ params, searchParams }: { params: Params; searchParams:
         </Panel>
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-5">
-        <Panel title="Lead sources" className="lg:col-span-2" action={<PanelNote>{r.sources.length} sources</PanelNote>}>
-          {r.sources.length === 0 ? (
-            <EmptyState>No leads in this scope.</EmptyState>
-          ) : (
-            <DonutChart slices={sourceSlices(r.sources, lookups.sources.map((s) => s.name))} centerLabel="leads" />
-          )}
-        </Panel>
-        <BreakdownPanel title="Service breakdown" rows={r.services} label="Service" noun="services" className="lg:col-span-3" />
-      </div>
+      <Panel title="Lead sources" className="mb-4" action={<PanelNote>{r.sources.length} sources</PanelNote>}>
+        {r.sources.length === 0 ? <EmptyState>No leads in this scope.</EmptyState> : <SourceBreakdown {...sourceBreakdown(r.sources, lookups.sources.map((s) => s.name))} />}
+      </Panel>
 
-      <BreakdownPanel title="Team performance" rows={r.team} label="Team member" noun="team members" />
+      <Panel title="Team performance" action={<PanelNote>{r.team.length} members</PanelNote>}>
+        {r.team.length === 0 ? <EmptyState>No leads in this scope.</EmptyState> : <ConversionList rows={r.team} label="Team member" noun="team members" />}
+      </Panel>
     </>
   );
 }
 
 const GRAIN_LABEL = { day: "Daily", week: "Weekly", month: "Monthly" } as const;
-const MAX_SLICES = 6;
+const MAX_SLICES = 7;
 
 function PanelNote({ children }: { children: React.ReactNode }) {
   return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
-function sourceSlices(rows: Row[], names: string[]): Slice[] {
+function sourceBreakdown(rows: Row[], names: string[]) {
   const slot = new Map(names.map((n, i) => [n, i]));
-  const colored = rows.filter((r) => (slot.get(r.name) ?? SERIES.length) < SERIES.length);
-  const shown = colored.slice(0, rows.length > MAX_SLICES ? MAX_SLICES - 1 : MAX_SLICES);
-  const rest = rows.filter((r) => !shown.includes(r));
+  const shown = rows.length > MAX_SLICES ? rows.slice(0, MAX_SLICES - 1) : rows;
+  const own = (name: string) => {
+    const i = slot.get(name);
+    return i !== undefined && i < SERIES.length ? i : undefined;
+  };
+  const taken = new Set(shown.map((r) => own(r.name)));
+  const free = SERIES.map((_, i) => i).filter((i) => !taken.has(i));
+  const groupOf = new Map<string, string>();
   const slices: Slice[] = shown.map((r) => {
-    const i = slot.get(r.name)!;
+    const i = own(r.name) ?? free.shift()!;
+    groupOf.set(r.name, `src${i}`);
     return { key: `src${i}`, name: r.name, value: r.count, color: SERIES[i], note: `${percent(r.converted, r.count)} converted` };
   });
+  const rest = rows.filter((r) => !groupOf.has(r.name));
   if (rest.length) {
     const count = rest.reduce((s, r) => s + r.count, 0);
-    const converted = rest.reduce((s, r) => s + r.converted, 0);
-    slices.push({ key: "other", name: rest.length === 1 ? rest[0].name : `Other (${rest.length})`, value: count, color: NEUTRAL, note: `${percent(converted, count)} converted` });
+    slices.push({ key: "other", name: `Other (${rest.length})`, value: count, color: NEUTRAL, note: `${rest.length} smaller sources` });
   }
-  return slices;
+  return { slices, rows: rows.map((r) => ({ ...r, group: groupOf.get(r.name) ?? "other" })) };
 }
 
 function ReportsSkeleton() {
