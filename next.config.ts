@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/p/:slug", destination: "/p/:slug/dashboard", permanent: false },
       { source: "/p/:slug/login", destination: "/login", permanent: true },
+      { source: "/p/:slug/contacts/:path*", destination: "/p/:slug/customers/:path*", permanent: true },
     ];
   },
   cacheComponents: true,

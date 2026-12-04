@@ -2,7 +2,6 @@
 
 import { CalendarXIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AppointmentStatusMenu } from "@/components/crm/appointment-status-menu";
 import { useNavTransition } from "@/components/crm/nav-transition";
@@ -21,7 +20,6 @@ import {
 } from "@/components/ui/table";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from "@/lib/pagination";
 import type { AppointmentStatus } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { AppointmentRowActions } from "./row-actions";
 
 export type AppointmentRow = {
@@ -134,22 +132,8 @@ function AppointmentTableRow({
   canDelete: boolean;
   showBranch: boolean;
 }) {
-  const router = useRouter();
   return (
-    <TableRow
-      className={cn(a.href && "cursor-pointer")}
-      onClick={(e) => {
-        if (
-          !a.href ||
-          !e.currentTarget.contains(e.target as Node) ||
-          (e.target as HTMLElement).closest(
-            "a,button,[role=menuitem],[role=menuitemradio]",
-          )
-        )
-          return;
-        router.push(a.href);
-      }}
-    >
+    <TableRow>
       <TableCell className="py-2.5 pl-4">
         <div className="font-semibold whitespace-nowrap tabular-nums">
           {a.time}

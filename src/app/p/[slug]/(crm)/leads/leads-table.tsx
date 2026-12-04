@@ -2,7 +2,6 @@
 
 import { InboxIcon, RepeatIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useNavTransition } from "@/components/crm/nav-transition";
 import { NoResults } from "@/components/crm/no-results";
 import { EmptyState } from "@/components/crm/panel";
@@ -56,7 +55,6 @@ export function LeadsTable({
   nowIso: string;
   todayEndIso: string;
 }) {
-  const router = useRouter();
   const [pending] = useNavTransition();
   if (pending && leads.length === 0) return <TableSkeleton />;
   if (leads.length === 0)
@@ -118,20 +116,7 @@ export function LeadsTable({
               (b) => b.id === l.branch_id,
             )?.name;
             return (
-              <TableRow
-                key={l.id}
-                className="cursor-pointer"
-                onClick={(e) => {
-                  if (
-                    !e.currentTarget.contains(e.target as Node) ||
-                    (e.target as HTMLElement).closest(
-                      "a,button,[role=menuitem]",
-                    )
-                  )
-                    return;
-                  router.push(href);
-                }}
-              >
+              <TableRow key={l.id}>
                 <TableCell className="max-w-64 py-2.5 pl-4">
                   <div className="flex items-center gap-1.5">
                     <Link

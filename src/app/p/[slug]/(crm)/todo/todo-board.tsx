@@ -373,7 +373,6 @@ function TodoRow({
   tz: string;
   stages: Stage[];
 }) {
-  const router = useRouter();
   const { pending, run } = useAction();
   const stage = stages.find((s) => s.id === item.stageId);
   const href = item.leadId ? `/p/${slug}/leads/${item.leadId}` : null;
@@ -395,19 +394,7 @@ function TodoRow({
 
   return (
     <TableRow
-      className={cn(
-        href && "cursor-pointer",
-        (pending || item.done) && "opacity-60",
-      )}
-      onClick={(e) => {
-        if (
-          !href ||
-          !e.currentTarget.contains(e.target as Node) ||
-          (e.target as HTMLElement).closest("a,button,[role=menuitem]")
-        )
-          return;
-        router.push(href);
-      }}
+      className={cn((pending || item.done) && "opacity-60")}
     >
       <TableCell className="py-2.5 pl-4">
         {href ? (

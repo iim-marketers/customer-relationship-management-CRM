@@ -17,9 +17,9 @@ export function LeadsBody({ view, children }: { view: "list" | "kanban"; childre
 const NAME_WIDTHS = ["w-24", "w-32", "w-28", "w-20", "w-36", "w-24", "w-28", "w-32"];
 
 export function SkeletonRows() {
-  const [ref, count] = useFitCount<HTMLTableRowElement>("viewport");
-  return Array.from({ length: Math.max(1, count - 1) }).map((_, i) => (
-    <TableRow key={i} ref={i === 0 ? ref : undefined} aria-hidden className="hover:bg-transparent">
+  const [ref, count, height] = useFitCount<HTMLTableRowElement>("viewport");
+  return Array.from({ length: count }).map((_, i) => (
+    <TableRow key={i} ref={i === 0 ? ref : undefined} aria-hidden className="hover:bg-transparent" style={{ height }}>
       <TableCell className="py-2.5 pl-4">
         <Skeleton className={`h-3.5 ${NAME_WIDTHS[i % NAME_WIDTHS.length]}`} />
         <Skeleton className="mt-1.5 h-3 w-20" />
@@ -50,7 +50,7 @@ export function SkeletonRows() {
 }
 
 export function TableSkeleton() {
-  const [ref, count] = useFitCount<HTMLDivElement>("viewport");
+  const [ref, count, height] = useFitCount<HTMLDivElement>("viewport");
   return (
     <div aria-busy="true" aria-label="Loading leads" className="overflow-hidden rounded-lg border bg-card shadow-xs">
       <div className="flex h-9 items-center gap-6 border-b bg-muted/50 px-4">
@@ -61,7 +61,7 @@ export function TableSkeleton() {
       </div>
       <div>
         {Array.from({ length: count }).map((_, i) => (
-          <div key={i} ref={i === 0 ? ref : undefined} className="flex h-14 items-center gap-6 border-b px-4 last:border-b-0">
+          <div key={i} ref={i === 0 ? ref : undefined} className="flex h-14 items-center gap-6 border-b px-4 last:border-b-0" style={{ height }}>
             <div className="w-36 shrink-0 space-y-1.5">
               <Skeleton className={`h-3.5 ${NAME_WIDTHS[i % NAME_WIDTHS.length]}`} />
               <Skeleton className="h-3 w-20" />

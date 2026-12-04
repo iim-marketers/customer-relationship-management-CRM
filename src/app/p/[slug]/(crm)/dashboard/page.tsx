@@ -326,7 +326,7 @@ async function Dashboard({ params, searchParams }: Props) {
                   {(upcoming.data as unknown as Appointment[]).map((a) => {
                     const who = a.contact ?? a.lead;
                     const href = a.contact
-                      ? `${base}/contacts/${a.contact.id}`
+                      ? `${base}/customers/${a.contact.id}`
                       : a.lead
                         ? `${base}/leads/${a.lead.id}`
                         : `${base}/appointments`;
