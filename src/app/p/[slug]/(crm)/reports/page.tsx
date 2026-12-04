@@ -11,6 +11,7 @@ import { Suspense } from "react";
 import { ActiveFilters, FilterButton } from "@/components/crm/filter-bar";
 import { NavTransitionProvider } from "@/components/crm/nav-transition";
 import { PageHeader } from "@/components/crm/page-header";
+import { RefreshButton } from "@/components/crm/refresh-button";
 import { EmptyState, Panel } from "@/components/crm/panel";
 import { StatCard } from "@/components/crm/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -131,7 +132,12 @@ async function Reports({
     <NavTransitionProvider>
       <PageHeader
         title="Reports & Analytics"
-        actions={<FilterButton filters={filters} />}
+        actions={
+          <>
+            <RefreshButton />
+            <FilterButton filters={filters} />
+          </>
+        }
       />
       <ActiveFilters filters={filters} className="-mt-1 mb-4 flex-wrap" />
       <ReportsBody>
