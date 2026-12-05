@@ -4,9 +4,23 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.ngrok-free.app", "*.ngrok-free.dev", "*.ngrok.app"],
   async redirects() {
     return [
-      { source: "/p/:slug", destination: "/p/:slug/dashboard", permanent: false },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "iim-marketers-crm.vercel.app" }],
+        destination: "https://www.iim-marketers-crm.vercel.app/:path*",
+        permanent: true,
+      },
+      {
+        source: "/p/:slug",
+        destination: "/p/:slug/dashboard",
+        permanent: false,
+      },
       { source: "/p/:slug/login", destination: "/login", permanent: true },
-      { source: "/p/:slug/contacts/:path*", destination: "/p/:slug/customers/:path*", permanent: true },
+      {
+        source: "/p/:slug/contacts/:path*",
+        destination: "/p/:slug/customers/:path*",
+        permanent: true,
+      },
     ];
   },
   cacheComponents: true,
