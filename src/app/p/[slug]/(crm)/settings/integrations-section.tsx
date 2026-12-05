@@ -14,6 +14,7 @@ import {
   Link2Icon,
   MoreHorizontalIcon,
   PencilIcon,
+  PlugZapIcon,
   PlusIcon,
   RefreshCwIcon,
   ServerIcon,
@@ -201,11 +202,19 @@ export function IntegrationsSection({
           )}
         </div>
         {integrations.length === 0 ? (
-          <div className="rounded-lg border border-dashed p-4">
-            <p className="mb-3 text-sm text-muted-foreground">
-              Nothing connected yet. Pick where your leads come from:
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl border bg-muted/30 p-4 sm:p-5">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                <PlugZapIcon className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">No connections yet</p>
+                <p className="text-sm text-muted-foreground">
+                  Choose a source below to start capturing leads automatically.
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
               {SOURCES.map((source) => (
                 <ConnectorCard
                   key={source.key}
@@ -364,35 +373,27 @@ function AddConnectionMenu({ onAdd, onApi }: { onAdd: (kind: IntegrationKind) =>
 function ConnectorCard({ source, onClick }: { source: Source; onClick?: () => void }) {
   const disabled = !onClick;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        "group flex flex-col gap-3 rounded-lg border bg-card p-3.5 text-left transition outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        disabled ? "cursor-not-allowed" : "hover:border-primary/50 hover:bg-primary/5 hover:shadow-sm",
-      )}
-    >
-      <div className="flex w-full items-start gap-3">
-        <KindIcon icon={source.icon} tone={BRAND_TONE} className={cn(disabled && "opacity-70")} />
-        <div className="min-w-0 flex-1">
-          <div className={cn("font-semibold", disabled && "text-muted-foreground")}>{source.title}</div>
-          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{source.description}</p>
-        </div>
+    <div className="flex h-full flex-col rounded-xl border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <KindIcon icon={source.icon} tone={BRAND_TONE} className={cn(disabled && "opacity-50")} />
+        {disabled && (
+          <span className="rounded-full border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            {source.actionLabel}
+          </span>
+        )}
       </div>
-      {disabled ? (
-        <span className="w-fit rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{source.actionLabel}</span>
-      ) : (
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
-          {source.key === "api" ? (
-            <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-          ) : (
-            <PlusIcon className="size-3.5" />
-          )}
-          {source.actionLabel}
-        </span>
+      <h4 className={cn("mt-3 font-semibold", disabled && "text-muted-foreground")}>{source.title}</h4>
+      <p className="mt-1 text-sm text-muted-foreground">{source.description}</p>
+      {!disabled && (
+        <div className="mt-auto pt-4">
+          <Button size="sm" variant={source.key === "api" ? "outline" : "default"} onClick={onClick}>
+            {source.key !== "api" && <PlusIcon />}
+            {source.actionLabel}
+            {source.key === "api" && <ArrowRightIcon />}
+          </Button>
+        </div>
       )}
-    </button>
+    </div>
   );
 }
 
