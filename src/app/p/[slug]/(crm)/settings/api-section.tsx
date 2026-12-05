@@ -92,7 +92,7 @@ export function ApiSection({ slug, apiKey, isAdmin }: { slug: string; apiKey: st
           <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Example</div>
           <CopyButton value={curl} />
         </div>
-        <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed">{curl}</pre>
+        <pre className="rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">{curl}</pre>
       </div>
 
       <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
