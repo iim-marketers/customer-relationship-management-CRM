@@ -4,14 +4,16 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+export function CopyButton({ value, label = "Copy", compact }: { value: string; label?: string; compact?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
       type="button"
-      variant="outline"
-      size="sm"
+      variant={compact ? "ghost" : "outline"}
+      size={compact ? "icon-sm" : "sm"}
+      aria-label={compact ? label : undefined}
       onClick={async () => {
         const text = value.startsWith("/") ? `${window.location.origin}${value}` : value;
         try {
@@ -23,8 +25,8 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
         }
       }}
     >
-      {copied ? <CheckIcon /> : <CopyIcon />}
-      {copied ? "Copied" : label}
+      {copied ? <CheckIcon className={cn(compact && "text-emerald-500")} /> : <CopyIcon />}
+      {!compact && (copied ? "Copied" : label)}
     </Button>
   );
 }

@@ -151,3 +151,24 @@ export const ROLE_LABELS: Record<MemberRole, string> = {
   manager: "Manager",
   agent: "Agent",
 };
+
+export type IntegrationKind = "website_form" | "google_ads";
+
+export type IntegrationRow = {
+  id: string;
+  kind: IntegrationKind;
+  name: string;
+  public_id: string;
+  secret: string;
+  source: string;
+  service_id: string | null;
+  branch_id: string | null;
+  allowed_domains: string[];
+  success_message: string | null;
+  redirect_url: string | null;
+  is_active: boolean;
+  lead_count: number;
+  last_lead_at: string | null;
+  last_test_at: string | null;
+  created_at: string;
+};

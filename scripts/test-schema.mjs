@@ -96,4 +96,16 @@ counts.l > 100 && counts.c > 0 && counts.a > 0 && counts.k > 0 ? ok(`demo seed: 
 const after = (await asUser(alice.id, `select dashboard_stats($1) as s`, [pa])).rows[0].s;
 after.total_leads > 100 ? ok(`dashboard after seed: ${after.total_leads} leads, ${after.converted} converted, ${after.no_show} no-shows`) : fail("stats after seed");
 
+const integ = (await asUser(alice.id, `insert into lead_integrations (project_id, kind, name, source) values ($1, 'google_ads', 'Search', 'Google Ads') returning id, public_id, secret`, [pa])).rows[0];
+integ?.public_id?.length === 24 && integ.secret.length === 48 ? ok("admin creates integration with generated ids") : fail("integration insert " + JSON.stringify(integ));
+const peek = await asUser(carol.id, `select count(*)::int n from lead_integrations where project_id=$1`, [pa]);
+peek.rows[0].n === 0 ? ok("integrations hidden from non-members (RLS)") : fail("integration secret leaks");
+try { await db.query(`insert into lead_integrations (project_id, kind, name) values ($1, 'zapier', 'x')`, [pa]); fail("unknown integration kind allowed"); } catch { ok("integration kind enforced"); }
+const someLead = (await db.query(`select id from leads where project_id=$1 limit 1`, [pa])).rows[0].id;
+await db.query(`insert into lead_integration_events (integration_id, project_id, is_test) values ($1, $2, true)`, [integ.id, pa]);
+await db.query(`insert into lead_integration_events (integration_id, project_id, external_id, lead_id) values ($1, $2, 'g-1', $3)`, [integ.id, pa, someLead]);
+const stats = (await db.query(`select lead_count, last_lead_at, last_test_at from lead_integrations where id=$1`, [integ.id])).rows[0];
+stats.lead_count === 1 && stats.last_lead_at && stats.last_test_at ? ok("integration stats trigger counts leads and tests") : fail("stats " + JSON.stringify(stats));
+try { await db.query(`insert into lead_integration_events (integration_id, project_id, external_id, lead_id) values ($1, $2, 'g-1', $3)`, [integ.id, pa, someLead]); fail("duplicate external lead id allowed"); } catch { ok("duplicate external lead ids rejected"); }
+
 console.log(process.exitCode ? "\nFAILED" : "\nAll schema checks passed");
