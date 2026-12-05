@@ -14,8 +14,9 @@ import { PageHeader } from "@/components/crm/page-header";
 import { Panel } from "@/components/crm/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getLookups, getProjectContext } from "@/lib/project";
+import type { IntegrationRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { ApiSection } from "./api-section";
+import { IntegrationsSection } from "./integrations-section";
 import { MasterList, type MasterRow } from "./master-list";
 import { MembersSection, type MemberRow } from "./members-section";
 import { ProfileSection } from "./profile-section";
@@ -33,7 +34,7 @@ const SECTIONS = [
   { key: "stages", title: "Pipeline stages", icon: KanbanSquareIcon, blurb: "The columns of your lead pipeline, their order and colour." },
   { key: "sources", title: "Lead sources", icon: MegaphoneIcon, blurb: "Website, WhatsApp, Meta, Google Ads, IVR, walk-in and custom sources." },
   { key: "services", title: "Services", icon: PackageIcon, blurb: "What you offer — used on leads, appointments and reports." },
-  { key: "api", title: "Integrations / API", icon: WebhookIcon, blurb: "API key and webhook to send leads in from forms and ad platforms." },
+  { key: "api", title: "Integrations / API", icon: WebhookIcon, blurb: "Website forms, Google Ads lead forms and the developer API." },
   { key: "profile", title: "Project profile", icon: SlidersHorizontalIcon, blurb: "Name, branding, timezone and what contacts are called." },
 ] as const;
 
@@ -54,9 +55,19 @@ async function Settings({ params, searchParams }: Props) {
   const lookups = await getLookups(slug);
   const active: SectionKey = SECTIONS.some((s) => s.key === tab) ? (tab as SectionKey) : "users";
 
-  const { data: secret } = ctx.isAdmin
-    ? await ctx.supabase.from("project_secrets").select("api_key").eq("project_id", ctx.project.id).maybeSingle()
-    : { data: null };
+  const [{ data: secret }, { data: integrationData }] = ctx.isAdmin
+    ? await Promise.all([
+        ctx.supabase.from("project_secrets").select("api_key").eq("project_id", ctx.project.id).maybeSingle(),
+        ctx.supabase
+          .from("lead_integrations")
+          .select(
+            "id, kind, name, public_id, secret, source, service_id, branch_id, allowed_domains, success_message, redirect_url, is_active, lead_count, last_lead_at, last_test_at, created_at",
+          )
+          .eq("project_id", ctx.project.id)
+          .order("created_at"),
+      ])
+    : [{ data: null }, { data: null }];
+  const integrations = (integrationData ?? []) as IntegrationRow[];
 
   const counts: Record<SectionKey, React.ReactNode> = {
     users: lookups.members.length,
@@ -64,7 +75,7 @@ async function Settings({ params, searchParams }: Props) {
     stages: lookups.stages.length,
     sources: lookups.sources.length,
     services: lookups.services.length,
-    api: ctx.isAdmin ? "Webhook" : "—",
+    api: ctx.isAdmin ? `${integrations.filter((i) => i.is_active).length} connected` : "—",
     profile: ctx.project.contact_label,
   };
 
@@ -157,7 +168,20 @@ async function Settings({ params, searchParams }: Props) {
           {active === "services" && (
             <MasterList slug={slug} table="services" rows={lookups.services as unknown as MasterRow[]} isAdmin={ctx.isAdmin} />
           )}
-          {active === "api" && <ApiSection slug={slug} apiKey={secret?.api_key ?? null} isAdmin={ctx.isAdmin} />}
+          {active === "api" && (
+            <IntegrationsSection
+              slug={slug}
+              isAdmin={ctx.isAdmin}
+              apiKey={secret?.api_key ?? null}
+              integrations={integrations}
+              lookups={{
+                services: lookups.services,
+                branches: lookups.branches,
+                multiBranch: lookups.multiBranch,
+                sources: lookups.sources.filter((s) => s.is_active).map((s) => s.name),
+              }}
+            />
+          )}
           {active === "profile" && <ProfileSection project={ctx.project} isAdmin={ctx.isAdmin} isOwner={ctx.role === "owner"} />}
         </Panel>
       </div>

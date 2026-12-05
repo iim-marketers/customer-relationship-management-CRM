@@ -4,11 +4,12 @@ import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { authError, caughtError, dbError } from "@/lib/errors";
+import { authError, caughtError, dbError, UserError } from "@/lib/errors";
+import { normalizeDomain } from "@/lib/lead-capture";
 import { authorizeProject } from "@/lib/project";
 import { RECORDINGS_BUCKET } from "@/lib/recordings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { ActionResult, MemberRole } from "@/lib/types";
+import type { ActionResult, IntegrationKind, MemberRole } from "@/lib/types";
 import { idOrNull, str } from "@/lib/utils";
 import { MASTER_TABLES, type MasterTable } from "./master-config";
 
@@ -352,5 +353,113 @@ export async function rotateApiKey(slug: string) {
       .eq("project_id", ctx.project.id);
     if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "API key rotated — update your integrations" };
+  });
+}
+
+const INTEGRATION_KINDS: IntegrationKind[] = ["website_form", "google_ads"];
+const DEFAULT_SOURCE: Record<IntegrationKind, string> = { website_form: "Website", google_ads: "Google Ads" };
+
+async function integrationValues(ctx: Awaited<ReturnType<typeof authorizeProject>>, kind: IntegrationKind, formData: FormData) {
+  const name = str(formData.get("name"));
+  if (!name) throw new UserError("Give this connection a name");
+  if (name.length > 80) throw new UserError("Name must be 80 characters or fewer");
+  const source = str(formData.get("source")) ?? DEFAULT_SOURCE[kind];
+  if (source.length > 80) throw new UserError("Lead source must be 80 characters or fewer");
+
+  const serviceId = idOrNull(formData.get("service_id"));
+  const branchId = idOrNull(formData.get("branch_id"));
+  const [service, branch] = await Promise.all([
+    serviceId ? ctx.supabase.from("services").select("id").eq("id", serviceId).eq("project_id", ctx.project.id).maybeSingle() : null,
+    branchId ? ctx.supabase.from("branches").select("id").eq("id", branchId).eq("project_id", ctx.project.id).maybeSingle() : null,
+  ]);
+  if (serviceId && !service?.data) throw new UserError("Unknown service");
+  if (branchId && !branch?.data) throw new UserError("Unknown branch");
+
+  const values: Record<string, unknown> = { name, source, service_id: serviceId, branch_id: branchId };
+  if (kind !== "website_form") return values;
+
+  const rawDomains = String(formData.get("allowed_domains") ?? "").split(/[\s,]+/).filter(Boolean);
+  const domains: string[] = [];
+  for (const raw of rawDomains) {
+    const domain = normalizeDomain(raw);
+    if (!domain) throw new UserError(`"${raw}" isn't a valid domain`);
+    if (!domains.includes(domain)) domains.push(domain);
+  }
+  if (domains.length > 20) throw new UserError("Add at most 20 domains");
+
+  const redirectUrl = str(formData.get("redirect_url"));
+  if (redirectUrl) {
+    try {
+      if (!/^https?:$/.test(new URL(redirectUrl).protocol)) throw new Error();
+    } catch {
+      throw new UserError("Thank-you page must be a full URL starting with https://");
+    }
+  }
+  const successMessage = str(formData.get("success_message"));
+  if (successMessage && successMessage.length > 500) throw new UserError("Thank-you message must be 500 characters or fewer");
+
+  return { ...values, allowed_domains: domains, redirect_url: redirectUrl, success_message: successMessage };
+}
+
+export async function createIntegration(slug: string, kind: IntegrationKind, formData: FormData) {
+  return run<{ id: string }>(async () => {
+    const ctx = await authorizeProject(slug, { admin: true });
+    if (!INTEGRATION_KINDS.includes(kind)) return { ok: false, error: "Unknown integration" };
+    const values = await integrationValues(ctx, kind, formData);
+    const { data, error } = await ctx.supabase
+      .from("lead_integrations")
+      .insert({ project_id: ctx.project.id, kind, ...values })
+      .select("id")
+      .single();
+    if (error) return { ok: false, error: dbError(error) };
+    return { ok: true, data: { id: data.id as string }, message: kind === "google_ads" ? "Google Ads connection created" : "Website form created" };
+  });
+}
+
+export async function updateIntegration(slug: string, id: string, formData: FormData) {
+  return run(async () => {
+    const ctx = await authorizeProject(slug, { admin: true });
+    const { data: existing } = await ctx.supabase
+      .from("lead_integrations")
+      .select("kind")
+      .eq("id", id)
+      .eq("project_id", ctx.project.id)
+      .maybeSingle();
+    if (!existing) return { ok: false, error: "This connection no longer exists. Refresh the page." };
+    const values = await integrationValues(ctx, existing.kind as IntegrationKind, formData);
+    const { error } = await ctx.supabase.from("lead_integrations").update(values).eq("id", id).eq("project_id", ctx.project.id);
+    if (error) return { ok: false, error: dbError(error) };
+    return { ok: true, message: "Saved" };
+  });
+}
+
+export async function setIntegrationActive(slug: string, id: string, active: boolean) {
+  return run(async () => {
+    const ctx = await authorizeProject(slug, { admin: true });
+    const { error } = await ctx.supabase.from("lead_integrations").update({ is_active: active }).eq("id", id).eq("project_id", ctx.project.id);
+    if (error) return { ok: false, error: dbError(error) };
+    return { ok: true, message: active ? "Connection resumed" : "Connection paused" };
+  });
+}
+
+export async function rotateIntegrationSecret(slug: string, id: string) {
+  return run(async () => {
+    const ctx = await authorizeProject(slug, { admin: true });
+    const { error } = await ctx.supabase
+      .from("lead_integrations")
+      .update({ secret: randomBytes(24).toString("hex") })
+      .eq("id", id)
+      .eq("project_id", ctx.project.id);
+    if (error) return { ok: false, error: dbError(error) };
+    return { ok: true, message: "Key regenerated. Update it wherever you use it." };
+  });
+}
+
+export async function deleteIntegration(slug: string, id: string) {
+  return run(async () => {
+    const ctx = await authorizeProject(slug, { admin: true });
+    const { error } = await ctx.supabase.from("lead_integrations").delete().eq("id", id).eq("project_id", ctx.project.id);
+    if (error) return { ok: false, error: dbError(error) };
+    return { ok: true, message: "Connection deleted" };
   });
 }

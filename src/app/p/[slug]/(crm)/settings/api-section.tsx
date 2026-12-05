@@ -49,11 +49,6 @@ export function ApiSection({ slug, apiKey, isAdmin }: { slug: string; apiKey: st
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-muted-foreground">
-        Send leads from your website forms, chatbot, Meta / Google lead ads (via Zapier, Make, Pabbly…) straight into this
-        project&apos;s pipeline.
-      </p>
-
       <div className="space-y-2">
         <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Project API key</div>
         <div className="flex flex-wrap items-center gap-2">

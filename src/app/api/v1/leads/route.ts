@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { dbError } from "@/lib/errors";
+import { extractContact, pick, readBody } from "@/lib/lead-capture";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const CORS = {
@@ -15,41 +16,6 @@ function json(body: unknown, status: number) {
 
 export function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS });
-}
-
-type Body = Record<string, unknown>;
-
-function pick(body: Body, ...keys: string[]) {
-  const lower = Object.fromEntries(Object.entries(body).map(([k, v]) => [k.toLowerCase(), v]));
-  for (const k of keys) {
-    const v = lower[k.toLowerCase()];
-    if (v === undefined || v === null) continue;
-    const s = (Array.isArray(v) ? v[0] : v)?.toString().trim();
-    if (s) return s.slice(0, 2000);
-  }
-  return null;
-}
-
-async function readBody(request: NextRequest): Promise<Body | null> {
-  const type = request.headers.get("content-type") ?? "";
-  try {
-    if (type.includes("application/json")) {
-      const data = await request.json();
-      return data && typeof data === "object" && !Array.isArray(data) ? (data as Body) : null;
-    }
-    if (type.includes("application/x-www-form-urlencoded") || type.includes("multipart/form-data")) {
-      return Object.fromEntries((await request.formData()).entries()) as Body;
-    }
-    const text = await request.text();
-    if (!text) return {};
-    try {
-      return JSON.parse(text) as Body;
-    } catch {
-      return Object.fromEntries(new URLSearchParams(text));
-    }
-  } catch {
-    return null;
-  }
 }
 
 export async function POST(request: NextRequest) {
@@ -71,9 +37,7 @@ export async function POST(request: NextRequest) {
   const body = await readBody(request);
   if (!body) return json({ error: "Body must be JSON or form-encoded" }, 400);
 
-  const firstLast = [pick(body, "first_name", "firstname"), pick(body, "last_name", "lastname")].filter(Boolean).join(" ");
-  const name = pick(body, "name", "full_name", "fullname", "your-name") ?? (firstLast || null);
-  const phone = pick(body, "phone", "phone_number", "phonenumber", "mobile", "mobile_number", "contact", "whatsapp", "tel");
+  const { name, phone, email, notes } = extractContact(body);
   if (!name && !phone) return json({ error: "Provide at least a name or a phone number" }, 400);
 
   const branchName = pick(body, "branch", "location", "branch_name");
@@ -93,11 +57,11 @@ export async function POST(request: NextRequest) {
     p_project: secret.project_id,
     p_name: name,
     p_phone: phone,
-    p_email: pick(body, "email", "email_address", "your-email"),
+    p_email: email,
     p_source: pick(body, "source", "utm_source", "platform", "lead_source") ?? "Website",
     p_service: pick(body, "service", "campaign", "campaign_name", "utm_campaign", "interest", "treatment"),
     p_branch_id: branchId,
-    p_notes: pick(body, "notes", "message", "comments", "enquiry", "your-message", "description"),
+    p_notes: notes,
   });
 
   if (error) return json({ error: dbError(error) }, error.code === "P0001" ? 400 : 500);
