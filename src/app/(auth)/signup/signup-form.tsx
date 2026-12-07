@@ -16,6 +16,7 @@ import {
   PasswordInput,
   PasswordStrength,
   useFieldErrors,
+  useFormError,
 } from "@/components/auth-fields";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
@@ -60,10 +61,12 @@ export function SignupForm() {
   const [values, setValues] = useState<Values>(EMPTY);
   const [availability, setAvailability] = useState<Availability | null>(null);
   const errors = useFieldErrors(state?.fieldErrors);
+  const formError = useFormError(state, state?.error);
 
   const set = (name: keyof Values) => (value: string) => {
     setValues((v) => ({ ...v, [name]: value }));
     errors.clear(name);
+    formError.clear();
   };
   const bind = (name: keyof Values) => ({
     id: name,
@@ -306,7 +309,7 @@ export function SignupForm() {
       </fieldset>
 
       <div className="space-y-3 pt-1">
-        <FormAlert>{state?.error}</FormAlert>
+        <FormAlert>{formError.error}</FormAlert>
         <SubmitButton className="h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20">
           Create my CRM
         </SubmitButton>

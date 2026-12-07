@@ -50,7 +50,7 @@ export function LeadForm({ publicId }: { publicId: string }) {
   }
 
   return (
-    <form action={action} method="POST" onSubmit={submit} className="grid gap-4">
+    <form action={action} method="POST" onSubmit={submit} onChange={() => error && setError(null)} className="grid gap-4">
       <Field label="Name" htmlFor="lf-name" required>
         <Input id="lf-name" name="name" autoComplete="name" required maxLength={120} />
       </Field>

@@ -81,6 +81,21 @@ export function FormAlert({ tone = "error", children }: { tone?: "error" | "info
   );
 }
 
+export function useFormError(source: unknown, error: string | null | undefined) {
+  const [seen, setSeen] = useState(source);
+  const [dismissed, setDismissed] = useState(false);
+  if (seen !== source) {
+    setSeen(source);
+    setDismissed(false);
+  }
+  return {
+    error: dismissed ? undefined : error,
+    clear: () => {
+      if (error && !dismissed) setDismissed(true);
+    },
+  };
+}
+
 export function useFieldErrors(fieldErrors: Partial<Record<string, string>> | undefined) {
   const [source, setSource] = useState(fieldErrors);
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
