@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/submit-button";
 
 export function DeleteContactButton({ slug, contactId, name }: { slug: string; contactId: string; name: string }) {
   const router = useRouter();
@@ -24,9 +24,9 @@ export function DeleteContactButton({ slug, contactId, name }: { slug: string; c
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" disabled={pending}>
+        <PendingButton variant="destructive" pending={pending} pendingText="Deleting…">
           <Trash2Icon /> Delete
-        </Button>
+        </PendingButton>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

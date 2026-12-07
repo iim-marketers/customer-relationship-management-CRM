@@ -154,7 +154,7 @@ export function LeadFormDialog({
             rows={3}
             className="sm:col-span-2"
           />
-          <SubmitButton pending={pending} className="sm:col-span-2">
+          <SubmitButton pending={pending} pendingText={editing ? "Saving…" : "Adding lead…"} className="sm:col-span-2">
             {editing ? "Save changes" : "Add lead"}
           </SubmitButton>
         </form>

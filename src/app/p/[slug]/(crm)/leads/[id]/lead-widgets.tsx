@@ -20,6 +20,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/submit-button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -32,9 +33,9 @@ export function FollowUpEditor({ slug, leadId, value, tz }: { slug: string; lead
     <div className="flex gap-2">
       <DateTimePicker value={wall} onChange={setWall} tz={tz} placeholder="No follow-up scheduled" className="min-w-0 flex-1" />
       {dirty && (
-        <Button disabled={pending} onClick={() => run(() => setFollowUp(slug, leadId, wall || null))}>
+        <PendingButton pending={pending} pendingText={wall ? "Saving…" : "Clearing…"} onClick={() => run(() => setFollowUp(slug, leadId, wall || null))}>
           {wall ? "Save" : "Clear"}
-        </Button>
+        </PendingButton>
       )}
     </div>
   );
@@ -114,14 +115,16 @@ export function NoteComposer({
             </SelectContent>
           </Select>
         )}
-        <Button
+        <PendingButton
           type="submit"
           size="sm"
-          disabled={pending || (!isEnquiry && !body.trim())}
+          pending={pending}
+          pendingText={<span className="mt-0.5">{isEnquiry ? "Logging enquiry…" : "Adding note…"}</span>}
+          disabled={!isEnquiry && !body.trim()}
           className="ml-auto dark:disabled:bg-muted dark:disabled:text-muted-foreground dark:disabled:opacity-100"
         >
           <span className="mt-0.5">{isEnquiry ? "Log enquiry" : "Add note"}</span>
-        </Button>
+        </PendingButton>
       </div>
     </form>
   );
@@ -131,8 +134,9 @@ export function ConvertButton({ slug, leadId, label }: { slug: string; leadId: s
   const { pending, run } = useAction();
   const router = useRouter();
   return (
-    <Button
-      disabled={pending}
+    <PendingButton
+      pending={pending}
+      pendingText="Converting…"
       onClick={() =>
         run(
           () => convertLead(slug, leadId),
@@ -141,7 +145,7 @@ export function ConvertButton({ slug, leadId, label }: { slug: string; leadId: s
       }
     >
       <UserCheckIcon /> Convert to {label}
-    </Button>
+    </PendingButton>
   );
 }
 

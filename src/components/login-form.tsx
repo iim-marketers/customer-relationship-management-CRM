@@ -59,7 +59,7 @@ export function LoginForm() {
         />
       </div>
       <FormAlert>{formError.error}</FormAlert>
-      <SubmitButton className="h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20">
+      <SubmitButton pendingText="Signing in…" className="h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20">
         Sign in
       </SubmitButton>
     </form>

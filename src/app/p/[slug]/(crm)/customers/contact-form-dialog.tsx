@@ -117,7 +117,7 @@ export function ContactFormDialog({
             rows={3}
             className="sm:col-span-2"
           />
-          <SubmitButton pending={pending} className="sm:col-span-2">
+          <SubmitButton pending={pending} pendingText={contact ? "Saving…" : `Adding ${singular.toLowerCase()}…`} className="sm:col-span-2">
             {contact ? "Save changes" : `Add ${singular.toLowerCase()}`}
           </SubmitButton>
         </form>

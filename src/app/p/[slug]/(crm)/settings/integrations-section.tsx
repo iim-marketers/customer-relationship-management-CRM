@@ -684,7 +684,11 @@ function IntegrationDialog({
             </>
           )}
 
-          <SubmitButton pending={pending} className="sm:col-span-2">
+          <SubmitButton
+            pending={pending}
+            pendingText={row ? "Saving…" : kind === "website_form" ? "Creating form…" : "Creating webhook…"}
+            className="sm:col-span-2"
+          >
             {row
               ? "Save"
               : kind === "website_form"
@@ -1081,8 +1085,8 @@ function GoogleAdsSetup({
               disabled={pending}
               onClick={() => startRefresh(() => router.refresh())}
             >
-              <RefreshCwIcon className={cn(pending && "animate-spin")} /> Check
-              again
+              <RefreshCwIcon className={cn(pending && "animate-spin")} />
+              {pending ? "Checking…" : "Check again"}
             </Button>
           </div>
         </Step>

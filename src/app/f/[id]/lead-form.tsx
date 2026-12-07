@@ -65,7 +65,7 @@ export function LeadForm({ publicId }: { publicId: string }) {
       </Field>
       <input type="text" name="_gotcha" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <SubmitButton pending={pending}>Send</SubmitButton>
+      <SubmitButton pending={pending} pendingText="Sending…">Send</SubmitButton>
     </form>
   );
 }

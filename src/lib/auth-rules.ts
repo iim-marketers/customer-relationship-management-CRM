@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
+export const USERNAME_PATTERN = /^[a-z0-9_-]{3,30}$/;
 
 export const usernameSchema = z
   .string()
@@ -8,7 +8,7 @@ export const usernameSchema = z
   .toLowerCase()
   .min(3, "Username must be at least 3 characters")
   .max(30, "Username must be 30 characters or fewer")
-  .regex(USERNAME_PATTERN, "Use only letters, numbers and underscores");
+  .regex(USERNAME_PATTERN, "Use only letters, numbers, underscores and hyphens");
 
 export const PASSWORD_MIN = 8;
 // bcrypt (used by Supabase Auth) ignores anything past 72 bytes.

@@ -57,7 +57,7 @@ export function TaskDialog({
             defaultValue={currentUserId}
           />
           <TextAreaField label="Notes" name="notes" rows={2} />
-          <SubmitButton pending={pending}>Add task</SubmitButton>
+          <SubmitButton pending={pending} pendingText="Adding task…">Add task</SubmitButton>
         </form>
       </DialogContent>
     </Dialog>

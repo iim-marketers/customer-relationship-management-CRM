@@ -105,7 +105,7 @@ function RecordDialog({
               />
             );
           })}
-          <SubmitButton pending={pending}>{row ? "Save" : "Add"}</SubmitButton>
+          <SubmitButton pending={pending} pendingText={row ? "Saving…" : "Adding…"}>{row ? "Save" : "Add"}</SubmitButton>
         </form>
       </DialogContent>
     </Dialog>

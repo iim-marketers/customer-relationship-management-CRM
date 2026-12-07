@@ -144,7 +144,7 @@ function AddMemberDialog({
             noneLabel="All branches"
             className="sm:col-span-2"
           />
-          <SubmitButton pending={pending} className="sm:col-span-2">
+          <SubmitButton pending={pending} pendingText="Adding member…" className="sm:col-span-2">
             Add member
           </SubmitButton>
         </form>
@@ -220,7 +220,7 @@ function EditMemberDialog({
             value={member.branch_id}
             noneLabel="All branches"
           />
-          <SubmitButton pending={pending}>Save</SubmitButton>
+          <SubmitButton pending={pending} pendingText="Saving…">Save</SubmitButton>
         </form>
       </DialogContent>
     </Dialog>
