@@ -10,8 +10,13 @@ const SCREEN_FILL = "h-[calc(100svh-12.5rem)] min-h-96";
 
 export function LeadsBody({ view, children }: { view: "list" | "kanban"; children: React.ReactNode }) {
   const [pending] = useNavTransition();
-  if (!pending || view === "list") return children;
-  return <KanbanSkeleton />;
+  if (view === "list") return children;
+  return (
+    <>
+      <div className={pending ? "hidden" : "contents"}>{children}</div>
+      {pending && <KanbanSkeleton />}
+    </>
+  );
 }
 
 const NAME_WIDTHS = ["w-24", "w-32", "w-28", "w-20", "w-36", "w-24", "w-28", "w-32"];
