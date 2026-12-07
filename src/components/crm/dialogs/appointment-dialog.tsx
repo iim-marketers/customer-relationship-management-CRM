@@ -71,7 +71,7 @@ export function AppointmentDialog({
             className={lookups.multiBranch ? "sm:col-span-2" : undefined}
           />
           <TextAreaField label="Notes" name="notes" rows={2} className="sm:col-span-2" />
-          <SubmitButton pending={pending} disabled={!picked} className="sm:col-span-2">
+          <SubmitButton pending={pending} pendingText="Booking appointment…" disabled={!picked} className="sm:col-span-2">
             Book appointment
           </SubmitButton>
         </form>

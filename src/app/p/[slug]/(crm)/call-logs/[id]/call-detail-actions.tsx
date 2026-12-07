@@ -15,19 +15,20 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/submit-button";
 
 export function CreateLeadFromCallButton({ slug, callId }: { slug: string; callId: string }) {
   const router = useRouter();
   const { pending, run } = useAction();
   return (
-    <Button
+    <PendingButton
       variant="outline"
-      disabled={pending}
+      pending={pending}
+      pendingText="Creating lead…"
       onClick={() => run(() => createLeadFromCall(slug, callId), (r) => r.data?.id && router.push(`/p/${slug}/leads/${r.data.id}`))}
     >
       <UserPlusIcon /> Create lead
-    </Button>
+    </PendingButton>
   );
 }
 
@@ -37,9 +38,9 @@ export function DeleteCallButton({ slug, callId, nextHref }: { slug: string; cal
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" disabled={pending}>
+        <PendingButton variant="destructive" pending={pending} pendingText="Deleting…">
           <Trash2Icon /> Delete
-        </Button>
+        </PendingButton>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

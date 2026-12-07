@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Field, SelectField, TextField } from "@/components/crm/fields";
 import { ProjectLogo } from "@/components/crm/project-logo";
 import { onSubmitForm, useAction } from "@/components/crm/use-action";
-import { SubmitButton } from "@/components/submit-button";
+import { PendingButton, SubmitButton } from "@/components/submit-button";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -54,7 +54,7 @@ export function ProfileSection({ project, isAdmin, isOwner }: { project: Project
           <SelectField label="Timezone" name="timezone" required options={zones.map((z) => ({ value: z, label: z.replace("_", " ") }))} defaultValue={project.timezone} />
           <LogoField projectId={project.id} name={name} value={logo} onChange={setLogo} disabled={!isAdmin} />
           {isAdmin && (
-            <SubmitButton pending={pending} className="sm:col-span-2 sm:justify-self-start">
+            <SubmitButton pending={pending} pendingText="Saving…" className="sm:col-span-2 sm:justify-self-start">
               Save changes
             </SubmitButton>
           )}
@@ -160,9 +160,9 @@ function DangerZone({ slug }: { slug: string }) {
             <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={slug} autoComplete="off" className="font-mono" />
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <Button variant="destructive" disabled={confirm !== slug || pending} onClick={() => run(() => deleteProject(slug, confirm))}>
+              <PendingButton variant="destructive" pending={pending} pendingText="Deleting…" disabled={confirm !== slug} onClick={() => run(() => deleteProject(slug, confirm))}>
                 Delete forever
-              </Button>
+              </PendingButton>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

@@ -310,7 +310,7 @@ export function SignupForm() {
 
       <div className="space-y-3 pt-1">
         <FormAlert>{formError.error}</FormAlert>
-        <SubmitButton className="h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20">
+        <SubmitButton pendingText="Creating your CRM…" className="h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20">
           Create my CRM
         </SubmitButton>
       </div>

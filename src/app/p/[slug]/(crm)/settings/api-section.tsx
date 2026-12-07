@@ -15,6 +15,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/submit-button";
 import { rotateApiKey } from "./actions";
 import { CopyButton } from "./copy-button";
 
@@ -60,9 +61,9 @@ export function ApiSection({ slug, apiKey, isAdmin }: { slug: string; apiKey: st
           <CopyButton value={apiKey} />
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="outline" size="sm" disabled={pending}>
+              <PendingButton variant="outline" size="sm" pending={pending} pendingText="Rotating…">
                 <RefreshCwIcon /> Rotate
-              </Button>
+              </PendingButton>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>

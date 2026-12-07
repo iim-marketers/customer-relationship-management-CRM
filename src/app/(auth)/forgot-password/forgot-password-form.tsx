@@ -96,7 +96,7 @@ function EmailStep({ state, action }: { state: Extract<ForgotState, { step: "ema
           <FieldError>{errors.error("email")}</FieldError>
         </div>
         <FormAlert>{formError.error}</FormAlert>
-        <SubmitButton className={primaryButton}>Send code</SubmitButton>
+        <SubmitButton className={primaryButton} pendingText="Sending code…">Send code</SubmitButton>
       </form>
     </>
   );
@@ -195,9 +195,7 @@ function CodeStep({
         <FormAlert tone="info">{state.notice}</FormAlert>
         <FormAlert>{formError.error}</FormAlert>
         {/* First submit button, so pressing Enter resets rather than resends. */}
-        <SubmitButton name="intent" value="reset" className={primaryButton}>
-          Reset password
-        </SubmitButton>
+        <ResetButton />
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <ResendButton sentAt={state.sentAt} />
           <Button type="submit" name="intent" value="change-email" formNoValidate variant="link" className="h-auto p-0 text-muted-foreground">
@@ -206,6 +204,22 @@ function CodeStep({
         </div>
       </form>
     </>
+  );
+}
+
+function ResetButton() {
+  const { pending, data } = useFormStatus();
+  return (
+    <SubmitButton
+      name="intent"
+      value="reset"
+      pending={pending && data?.get("intent") === "reset"}
+      pendingText="Resetting password…"
+      disabled={pending}
+      className={primaryButton}
+    >
+      Reset password
+    </SubmitButton>
   );
 }
 

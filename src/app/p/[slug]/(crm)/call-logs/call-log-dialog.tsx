@@ -206,6 +206,7 @@ export function CallLogDialog({
           />
           <SubmitButton
             pending={pending || uploading}
+            pendingText={uploading ? "Uploading…" : "Logging call…"}
             className="sm:col-span-2"
           >
             Log call

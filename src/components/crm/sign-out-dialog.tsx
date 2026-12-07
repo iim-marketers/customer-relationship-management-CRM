@@ -47,7 +47,7 @@ export function SignOutDialog({
         <SignOutForm>
           <AlertDialogFooter>
             <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
-            <SubmitButton variant="destructive">Sign out</SubmitButton>
+            <SubmitButton variant="destructive" pendingText="Signing out…">Sign out</SubmitButton>
           </AlertDialogFooter>
         </SignOutForm>
       </AlertDialogContent>
