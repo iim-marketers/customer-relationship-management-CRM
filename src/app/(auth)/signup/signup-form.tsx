@@ -40,6 +40,15 @@ function slugPreview(name: string) {
     .slice(0, 40);
 }
 
+function usernameFrom(name: string) {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 30)
+    .replace(/-+$/, "");
+}
+
 const EMPTY = {
   project_name: "",
   industry: "",
@@ -60,6 +69,7 @@ export function SignupForm() {
   );
   const [values, setValues] = useState<Values>(EMPTY);
   const [availability, setAvailability] = useState<Availability | null>(null);
+  const [usernameEdited, setUsernameEdited] = useState(false);
   const errors = useFieldErrors(state?.fieldErrors);
   const formError = useFormError(state, state?.error);
 
@@ -97,8 +107,8 @@ export function SignupForm() {
   const checked = availability?.for === username ? availability : null;
   const usernameError =
     errors.error("username") ??
-    (username && /[^a-z0-9_]/.test(username)
-      ? "Use only letters, numbers and underscores"
+    (username && /[^a-z0-9_-]/.test(username)
+      ? "Use only letters, numbers, underscores and hyphens"
       : undefined) ??
     (checked && !checked.available ? checked.error : undefined);
 
@@ -113,6 +123,10 @@ export function SignupForm() {
             <Label htmlFor="project_name" required>Project / business name</Label>
             <Input
               {...bind("project_name")}
+              onChange={(e) => {
+                set("project_name")(e.target.value);
+                if (!usernameEdited) set("username")(usernameFrom(e.target.value));
+              }}
               required
               minLength={2}
               maxLength={80}
@@ -174,32 +188,17 @@ export function SignupForm() {
       <fieldset className="space-y-3">
         <SectionLegend step={2} title="Your account" />
         <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="full_name" required>Full name</Label>
-            <Input
-              {...bind("full_name")}
-              required
-              minLength={2}
-              maxLength={80}
-              autoComplete="name"
-              placeholder="Priya Sharma"
-              className="h-10"
-            />
-            <FieldError id="full_name-error">
-              {errors.error("full_name")}
-            </FieldError>
-          </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="username" required>Username</Label>
             <div className="relative">
               <AtSignIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 {...bind("username")}
-                onChange={(e) =>
-                  set("username")(
-                    e.target.value.toLowerCase().replace(/\s+/g, ""),
-                  )
-                }
+                onChange={(e) => {
+                  const next = e.target.value.toLowerCase().replace(/\s+/g, "");
+                  setUsernameEdited(next !== "");
+                  set("username")(next);
+                }}
                 aria-invalid={Boolean(usernameError) || undefined}
                 aria-describedby="username-hint"
                 required
@@ -208,8 +207,8 @@ export function SignupForm() {
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder="priya_s"
-                title="3–30 letters, numbers or underscores"
+                placeholder="adyant-ayurveda"
+                title="3–30 letters, numbers, underscores or hyphens"
                 className="h-10 pr-9 pl-9"
               />
               <span className="absolute top-1/2 right-3 -translate-y-1/2">
@@ -248,12 +247,27 @@ export function SignupForm() {
                     ? "Available"
                     : usernameValid
                       ? "Checking…"
-                      : "3–30 letters, numbers or _")}
+                      : "3–30 letters, numbers, _ or -")}
               </p>
             )}
           </div>
 
-          <div className="space-y-1.5 sm:col-span-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="full_name" required>Full name</Label>
+            <Input
+              {...bind("full_name")}
+              required
+              minLength={2}
+              maxLength={80}
+              autoComplete="name"
+              placeholder="Priya Sharma"
+              className="h-10"
+            />
+            <FieldError id="full_name-error">
+              {errors.error("full_name")}
+            </FieldError>
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="email" required>Email</Label>
             <Input
               {...bind("email")}

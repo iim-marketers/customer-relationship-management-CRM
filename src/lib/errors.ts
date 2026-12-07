@@ -19,7 +19,7 @@ const CONSTRAINTS: Record<string, string> = {
   projects_slug_check: "The project URL can only use lowercase letters, numbers and hyphens (3 to 48 characters).",
   projects_slug_key: "That project URL is already taken. Try another one.",
   projects_brand_color_check: "Brand colour must be a hex code like #1a7f6e.",
-  profiles_username_check: "Usernames must be 3 to 30 characters: lowercase letters, numbers or underscores.",
+  profiles_username_check: "Usernames must be 3 to 30 characters: lowercase letters, numbers, underscores or hyphens.",
   profiles_username_key: "That username is already taken.",
   project_members_one_crm_per_user: "This person already belongs to another CRM.",
   lead_activities_type_check: "That activity type isn't supported.",
