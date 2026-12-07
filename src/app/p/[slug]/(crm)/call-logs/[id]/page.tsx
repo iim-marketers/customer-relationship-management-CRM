@@ -62,15 +62,17 @@ async function CallDetail({ params }: { params: Params }) {
   const { slug, id } = await params;
   if (!UUID.test(id)) notFound();
   const ctx = await getProjectContext(slug);
-  const lookups = await getLookups(slug);
   const base = `/p/${slug}`;
 
-  const { data: call } = await ctx.supabase
-    .from("call_logs")
-    .select(CALL_COLUMNS)
-    .eq("id", id)
-    .eq("project_id", ctx.project.id)
-    .maybeSingle<CallLog>();
+  const [lookups, { data: call }] = await Promise.all([
+    getLookups(slug),
+    ctx.supabase
+      .from("call_logs")
+      .select(CALL_COLUMNS)
+      .eq("id", id)
+      .eq("project_id", ctx.project.id)
+      .maybeSingle<CallLog>(),
+  ]);
   if (!call) notFound();
 
   const key = call.phone_key ?? phoneKey(call.phone);
@@ -83,7 +85,7 @@ async function CallDetail({ params }: { params: Params }) {
     .filter(Boolean)
     .join(",");
 
-  const [{ data: historyRows }, { data: lead }, { data: contact }] =
+  const [{ data: historyRows }, { data: lead }, { data: contact }, recordings] =
     await Promise.all([
       ctx.supabase
         .from("call_logs")
@@ -106,9 +108,9 @@ async function CallDetail({ params }: { params: Params }) {
             .eq("id", call.contact_id)
             .maybeSingle()
         : Promise.resolve({ data: null }),
+      recordingLinks(ctx.supabase, [call]),
     ]);
   const history = (historyRows ?? []) as CallLog[];
-  const recordings = await recordingLinks(ctx.supabase, [call]);
   await io();
   const now = new Date();
 

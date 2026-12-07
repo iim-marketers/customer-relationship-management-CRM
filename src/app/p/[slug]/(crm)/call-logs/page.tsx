@@ -68,7 +68,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   const { slug } = await params;
   const sp = await searchParams;
   const ctx = await getProjectContext(slug);
-  const lookups = await getLookups(slug);
+  const lookupsPromise = getLookups(slug);
   await io();
   const now = new Date();
   const range = resolveRange(sp.range, ctx.tz, now);
@@ -111,7 +111,8 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   const calls = (data ?? []) as CallLog[];
   const total = count ?? 0;
   const keys = [...new Set(calls.map((c) => c.phone_key).filter((k): k is string => !!k && k.length >= 7))];
-  const [recordings, { data: keyRows }] = await Promise.all([
+  const [lookups, recordings, { data: keyRows }] = await Promise.all([
+    lookupsPromise,
     recordingLinks(ctx.supabase, calls),
     keys.length
       ? ctx.supabase.from("call_logs").select("phone_key").eq("project_id", ctx.project.id).in("phone_key", keys).limit(5000)

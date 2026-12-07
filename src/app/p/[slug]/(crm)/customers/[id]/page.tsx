@@ -63,25 +63,27 @@ async function ContactDetail({ params }: { params: Params }) {
   const ctx = await getProjectContext(slug);
   await io();
   const now = new Date();
-  const lookups = await getLookups(slug);
   const base = `/p/${slug}`;
 
-  const { data: contact } = await ctx.supabase
-    .from("contacts")
-    .select(
-      "id, name, phone, email, branch_id, service_id, source_id, assigned_to, notes, created_at",
-    )
-    .eq("id", id)
-    .eq("project_id", ctx.project.id)
-    .maybeSingle<Contact>();
+  const [lookups, { data: contact }, { data: leadRows }] = await Promise.all([
+    getLookups(slug),
+    ctx.supabase
+      .from("contacts")
+      .select(
+        "id, name, phone, email, branch_id, service_id, source_id, assigned_to, notes, created_at",
+      )
+      .eq("id", id)
+      .eq("project_id", ctx.project.id)
+      .maybeSingle<Contact>(),
+    ctx.supabase
+      .from("leads")
+      .select("id, name, stage_id, created_at, enquiry_count")
+      .eq("project_id", ctx.project.id)
+      .eq("contact_id", id)
+      .order("created_at", { ascending: false }),
+  ]);
   if (!contact) notFound();
 
-  const { data: leadRows } = await ctx.supabase
-    .from("leads")
-    .select("id, name, stage_id, created_at, enquiry_count")
-    .eq("project_id", ctx.project.id)
-    .eq("contact_id", id)
-    .order("created_at", { ascending: false });
   const leads = leadRows ?? [];
   const leadIds = leads.map((l) => l.id);
 

@@ -46,8 +46,6 @@ async function Todo({ params, searchParams }: Props) {
   const sp = await searchParams;
   const ctx = await getProjectContext(slug);
   const { supabase, project, tz, user } = ctx;
-  const lookups = await getLookups(slug);
-
   await io();
   const now = new Date();
   const today = ymdInTz(now, tz);
@@ -58,7 +56,8 @@ async function Todo({ params, searchParams }: Props) {
   const showOverdue = selected === today;
   const pid = project.id;
 
-  const [dayLeads, overdueLeads, dayTasks, overdueTasks, weekLeads, weekTasks] = await Promise.all([
+  const [lookups, dayLeads, overdueLeads, dayTasks, overdueTasks, weekLeads, weekTasks] = await Promise.all([
+    getLookups(slug),
     supabase.from("leads").select(LEAD_COLS).eq("project_id", pid).is("contact_id", null)
       .gte("follow_up_at", day.from.toISOString()).lt("follow_up_at", day.to.toISOString()).order("follow_up_at"),
     showOverdue

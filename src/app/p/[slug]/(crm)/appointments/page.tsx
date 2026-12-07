@@ -43,8 +43,7 @@ async function Appointments({ params, searchParams }: Props) {
   const sp = await searchParams;
   const ctx = await getProjectContext(slug);
   const { supabase, project, tz, base } = ctx;
-  const lookups = await getLookups(slug);
-  const cl = clientLookups(lookups);
+  const lookupsPromise = getLookups(slug);
 
   await io();
   const now = new Date();
@@ -101,7 +100,8 @@ async function Appointments({ params, searchParams }: Props) {
   }
   if (sp.status && APPOINTMENT_STATUSES.some((s) => s.value === sp.status)) q = q.eq("status", sp.status);
 
-  const [{ data, error }, { data: weekRows }] = await Promise.all([q.order("scheduled_at"), wq]);
+  const [lookups, { data, error }, { data: weekRows }] = await Promise.all([lookupsPromise, q.order("scheduled_at"), wq]);
+  const cl = clientLookups(lookups);
   const rows = (data ?? []) as unknown as Appointment[];
   const marked = [...new Set((weekRows ?? []).map((r) => ymdInTz(new Date(r.scheduled_at), tz)))];
   const dayLabel = selected === today ? "Today" : fmt.longDay(selected);

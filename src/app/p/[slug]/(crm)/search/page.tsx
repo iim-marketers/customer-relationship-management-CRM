@@ -27,7 +27,7 @@ async function Search({ params, searchParams }: Props) {
   const { slug } = await params;
   const { q = "" } = await searchParams;
   const { supabase, project, tz, base } = await getProjectContext(slug);
-  const lookups = await getLookups(slug);
+  const lookupsPromise = getLookups(slug);
   const term = cleanSearchTerm(q);
   const filter = contactSearchFilter(term);
 
@@ -38,6 +38,7 @@ async function Search({ params, searchParams }: Props) {
           supabase.from("contacts").select("id, name, phone, email, created_at").eq("project_id", project.id).or(filter).order("created_at", { ascending: false }).limit(25),
         ])
       : [{ data: [] }, { data: [] }];
+  const lookups = await lookupsPromise;
 
   return (
     <>
