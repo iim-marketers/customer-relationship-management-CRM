@@ -129,7 +129,7 @@ async function Todo({ params, searchParams }: Props) {
   const cl = clientLookups(lookups);
 
   return (
-    <>
+    <NavTransitionProvider>
       <PageHeader
         title="To-Do"
         description={`${fmt.longDay(selected)} · ${open} open${overdue.length ? ` · ${overdue.length} overdue` : ""}`}
@@ -149,19 +149,17 @@ async function Todo({ params, searchParams }: Props) {
           />
         }
       />
-      <NavTransitionProvider>
-        <DayStrip selected={selected} today={today} marked={[...marked]} />
-        <TodoBoard
-          slug={slug}
-          tz={tz}
-          userId={user.id}
-          stages={lookups.stages}
-          overdue={overdue}
-          scheduled={scheduled}
-          dayLabel={selected === today ? "Today" : fmt.longDay(selected)}
-          filter={filter}
-        />
-      </NavTransitionProvider>
-    </>
+      <DayStrip selected={selected} today={today} marked={[...marked]} />
+      <TodoBoard
+        slug={slug}
+        tz={tz}
+        userId={user.id}
+        stages={lookups.stages}
+        overdue={overdue}
+        scheduled={scheduled}
+        dayLabel={selected === today ? "Today" : fmt.longDay(selected)}
+        filter={filter}
+      />
+    </NavTransitionProvider>
   );
 }

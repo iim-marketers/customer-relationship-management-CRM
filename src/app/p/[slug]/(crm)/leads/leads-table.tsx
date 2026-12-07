@@ -108,7 +108,8 @@ export function LeadsTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {pending ? <SkeletonRows /> : leads.map((l) => {
+          {pending && <SkeletonRows />}
+          {leads.map((l) => {
             const href = `/p/${slug}/leads/${l.id}`;
             const source = lookups.sources.find((s) => s.id === l.source_id);
             const member = lookups.members.find((m) => m.id === l.assigned_to);
@@ -116,7 +117,7 @@ export function LeadsTable({
               (b) => b.id === l.branch_id,
             )?.name;
             return (
-              <TableRow key={l.id}>
+              <TableRow key={l.id} hidden={pending}>
                 <TableCell className="max-w-64 py-2.5 pl-4">
                   <div className="flex items-center gap-1.5">
                     <Link

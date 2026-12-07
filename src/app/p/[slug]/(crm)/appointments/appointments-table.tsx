@@ -56,66 +56,67 @@ export function AppointmentsTable({
   const [pending] = useNavTransition();
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
-  if (pending) return <AppointmentsSkeleton showBranch={showBranch} />;
-
   const pages = Math.max(1, Math.ceil(rows.length / size));
   const current = Math.min(page, pages);
   const visible = rows.slice((current - 1) * size, current * size);
   const when = dayLabel === "Today" ? "today" : `on ${dayLabel}`;
 
   return (
-    <section>
-      <SectionTitle title={dayLabel} />
-      {error ? (
-        <EmptyState className="rounded-lg border bg-card py-12">
-          Couldn&apos;t load appointments. {error}
-        </EmptyState>
-      ) : rows.length === 0 ? (
-        <NoResults
-          noun="appointments"
-          filterKeys={["branch", "status", "assigned"]}
-          keep={["date"]}
-          hint={`Nothing ${when} matches. Try another day — days with matching appointments are marked on the strip above.`}
-          empty={
-            <EmptyState icon={CalendarXIcon} title={`No appointments ${when}`}>
-              Book one, or pick another day from the strip above.
-            </EmptyState>
-          }
-        />
-      ) : (
-        <TableCard
-          footer={
-            rows.length > PAGE_SIZES[0] && (
-              <TablePagination
-                page={current}
-                size={size}
-                total={rows.length}
-                noun="appointments"
-                onPageChange={setPage}
-                onSizeChange={(s) => {
-                  setSize(s);
-                  setPage(1);
-                }}
-              />
-            )
-          }
-        >
-          <AppointmentsHeader showBranch={showBranch} />
-          <TableBody>
-            {visible.map((a) => (
-              <AppointmentTableRow
-                key={a.id}
-                row={a}
-                slug={slug}
-                tz={tz}
-                canDelete={canDelete}
-                showBranch={showBranch}
-              />
-            ))}
-          </TableBody>
-        </TableCard>
-      )}
-    </section>
+    <>
+      {pending && <AppointmentsSkeleton showBranch={showBranch} />}
+      <section hidden={pending}>
+        <SectionTitle title={dayLabel} />
+        {error ? (
+          <EmptyState className="rounded-lg border bg-card py-12">
+            Couldn&apos;t load appointments. {error}
+          </EmptyState>
+        ) : rows.length === 0 ? (
+          <NoResults
+            noun="appointments"
+            filterKeys={["branch", "status", "assigned"]}
+            keep={["date"]}
+            hint={`Nothing ${when} matches. Try another day — days with matching appointments are marked on the strip above.`}
+            empty={
+              <EmptyState icon={CalendarXIcon} title={`No appointments ${when}`}>
+                Book one, or pick another day from the strip above.
+              </EmptyState>
+            }
+          />
+        ) : (
+          <TableCard
+            footer={
+              rows.length > PAGE_SIZES[0] && (
+                <TablePagination
+                  page={current}
+                  size={size}
+                  total={rows.length}
+                  noun="appointments"
+                  onPageChange={setPage}
+                  onSizeChange={(s) => {
+                    setSize(s);
+                    setPage(1);
+                  }}
+                />
+              )
+            }
+          >
+            <AppointmentsHeader showBranch={showBranch} />
+            <TableBody>
+              {visible.map((a) => (
+                <AppointmentTableRow
+                  key={a.id}
+                  row={a}
+                  slug={slug}
+                  tz={tz}
+                  canDelete={canDelete}
+                  showBranch={showBranch}
+                />
+              ))}
+            </TableBody>
+          </TableCard>
+        )}
+      </section>
+    </>
   );
 }
 
