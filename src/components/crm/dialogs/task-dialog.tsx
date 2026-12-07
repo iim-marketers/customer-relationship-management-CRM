@@ -42,7 +42,7 @@ export function TaskDialog({
         </DialogHeader>
         <form onSubmit={onSubmitForm((fd) => run(() => createTask(slug, fd), () => setOpen(false)))} className="grid gap-4">
           <TextField label="Task" name="title" required placeholder="e.g. Call back about pricing" />
-          <Field label="Due">
+          <Field label="Due" required>
             <DateTimePicker name="due_at" required defaultValue={defaultDue} />
           </Field>
           <Field label="Related lead (optional)">
@@ -52,6 +52,7 @@ export function TaskDialog({
           <SelectField
             label="Assign to"
             name="assigned_to"
+            required
             options={lookups.members.map((m) => ({ value: m.id, label: m.name }))}
             defaultValue={currentUserId}
           />

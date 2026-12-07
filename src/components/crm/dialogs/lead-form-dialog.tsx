@@ -98,6 +98,7 @@ export function LeadFormDialog({
           <SelectField
             label="Stage"
             name="stage_id"
+            required
             options={(lead?.contact_id
               ? lookups.stages.filter((s) => s.id === lead.stage_id)
               : lookups.stages

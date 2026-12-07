@@ -16,6 +16,7 @@ import {
   PasswordInput,
   PasswordStrength,
   useFieldErrors,
+  useFormError,
 } from "@/components/auth-fields";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
@@ -60,10 +61,12 @@ export function SignupForm() {
   const [values, setValues] = useState<Values>(EMPTY);
   const [availability, setAvailability] = useState<Availability | null>(null);
   const errors = useFieldErrors(state?.fieldErrors);
+  const formError = useFormError(state, state?.error);
 
   const set = (name: keyof Values) => (value: string) => {
     setValues((v) => ({ ...v, [name]: value }));
     errors.clear(name);
+    formError.clear();
   };
   const bind = (name: keyof Values) => ({
     id: name,
@@ -107,7 +110,7 @@ export function SignupForm() {
         <SectionLegend step={1} title="Your business" />
         <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="project_name">Project / business name</Label>
+            <Label htmlFor="project_name" required>Project / business name</Label>
             <Input
               {...bind("project_name")}
               required
@@ -172,7 +175,7 @@ export function SignupForm() {
         <SectionLegend step={2} title="Your account" />
         <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="full_name">Full name</Label>
+            <Label htmlFor="full_name" required>Full name</Label>
             <Input
               {...bind("full_name")}
               required
@@ -187,7 +190,7 @@ export function SignupForm() {
             </FieldError>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="username">Username</Label>
+            <Label htmlFor="username" required>Username</Label>
             <div className="relative">
               <AtSignIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -251,7 +254,7 @@ export function SignupForm() {
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email" required>Email</Label>
             <Input
               {...bind("email")}
               type="email"
@@ -264,7 +267,7 @@ export function SignupForm() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password" required>Password</Label>
             <PasswordInput
               {...bind("password")}
               required
@@ -283,7 +286,7 @@ export function SignupForm() {
             )}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="confirm_password">Confirm password</Label>
+            <Label htmlFor="confirm_password" required>Confirm password</Label>
             <PasswordInput
               {...bind("confirm_password")}
               required
@@ -306,7 +309,7 @@ export function SignupForm() {
       </fieldset>
 
       <div className="space-y-3 pt-1">
-        <FormAlert>{state?.error}</FormAlert>
+        <FormAlert>{formError.error}</FormAlert>
         <SubmitButton className="h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20">
           Create my CRM
         </SubmitButton>

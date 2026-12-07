@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { forgotPassword, type ForgotState } from "./actions";
-import { FieldError, FormAlert, MatchHint, PasswordInput, PasswordStrength, useFieldErrors } from "@/components/auth-fields";
+import { FieldError, FormAlert, MatchHint, PasswordInput, PasswordStrength, useFieldErrors, useFormError } from "@/components/auth-fields";
 import { SubmitButton } from "@/components/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,6 +65,7 @@ function Header({ icon: Icon, title, children }: { icon: typeof MailIcon; title:
 function EmailStep({ state, action }: { state: Extract<ForgotState, { step: "email" }>; action: (fd: FormData) => void }) {
   const [email, setEmail] = useState("");
   const errors = useFieldErrors(state.fieldErrors);
+  const formError = useFormError(state, state.error);
 
   return (
     <>
@@ -74,7 +75,7 @@ function EmailStep({ state, action }: { state: Extract<ForgotState, { step: "ema
       <form action={action} className="space-y-4">
         <input type="hidden" name="intent" value="send" />
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email" required>Email</Label>
           <Input
             id="email"
             name="email"
@@ -88,12 +89,13 @@ function EmailStep({ state, action }: { state: Extract<ForgotState, { step: "ema
             onChange={(e) => {
               setEmail(e.target.value);
               errors.clear("email");
+              formError.clear();
             }}
             aria-invalid={Boolean(errors.error("email")) || undefined}
           />
           <FieldError>{errors.error("email")}</FieldError>
         </div>
-        <FormAlert>{state.error}</FormAlert>
+        <FormAlert>{formError.error}</FormAlert>
         <SubmitButton className={primaryButton}>Send code</SubmitButton>
       </form>
     </>
@@ -111,6 +113,7 @@ function CodeStep({
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const errors = useFieldErrors(state.fieldErrors);
+  const formError = useFormError(state, state.error);
 
   return (
     <>
@@ -121,7 +124,7 @@ function CodeStep({
       <form action={action} className="space-y-4">
         <input type="hidden" name="email" value={state.email} />
         <div className="space-y-2">
-          <Label htmlFor="code">Verification code</Label>
+          <Label htmlFor="code" required>Verification code</Label>
           <Input
             id="code"
             name="code"
@@ -136,6 +139,7 @@ function CodeStep({
             onChange={(e) => {
               setCode(e.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH));
               errors.clear("code");
+              formError.clear();
             }}
             aria-invalid={Boolean(errors.error("code")) || undefined}
             className="h-14 text-center font-mono text-2xl tracking-[0.5em] placeholder:tracking-[0.5em] md:text-2xl"
@@ -143,7 +147,7 @@ function CodeStep({
           <FieldError>{errors.error("code")}</FieldError>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">New password</Label>
+          <Label htmlFor="password" required>New password</Label>
           <PasswordInput
             id="password"
             name="password"
@@ -156,6 +160,7 @@ function CodeStep({
             onChange={(e) => {
               setPassword(e.target.value);
               errors.clear("password");
+              formError.clear();
             }}
             aria-invalid={Boolean(errors.error("password")) || undefined}
           />
@@ -166,7 +171,7 @@ function CodeStep({
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="confirm_password">Confirm new password</Label>
+          <Label htmlFor="confirm_password" required>Confirm new password</Label>
           <PasswordInput
             id="confirm_password"
             name="confirm_password"
@@ -177,6 +182,7 @@ function CodeStep({
             onChange={(e) => {
               setConfirm(e.target.value);
               errors.clear("confirm_password");
+              formError.clear();
             }}
             aria-invalid={Boolean(errors.error("confirm_password")) || undefined}
           />
@@ -187,7 +193,7 @@ function CodeStep({
           )}
         </div>
         <FormAlert tone="info">{state.notice}</FormAlert>
-        <FormAlert>{state.error}</FormAlert>
+        <FormAlert>{formError.error}</FormAlert>
         {/* First submit button, so pressing Enter resets rather than resends. */}
         <SubmitButton name="intent" value="reset" className={primaryButton}>
           Reset password

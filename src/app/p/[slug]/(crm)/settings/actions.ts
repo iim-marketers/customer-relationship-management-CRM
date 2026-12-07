@@ -123,6 +123,7 @@ export async function addMember(slug: string, formData: FormData) {
     const role = (str(formData.get("role")) ?? "agent") as MemberRole;
     const branchId = idOrNull(formData.get("branch_id"));
 
+    if (!fullName) return { ok: false, error: "Enter their full name" };
     if (!email || !/^\S+@\S+\.\S+$/.test(email)) return { ok: false, error: "Enter a valid email" };
     if (!ASSIGNABLE.includes(role)) return { ok: false, error: "Invalid role" };
 
@@ -163,7 +164,7 @@ export async function addMember(slug: string, formData: FormData) {
         email,
         password,
         email_confirm: true,
-        user_metadata: { full_name: fullName ?? email.split("@")[0] },
+        user_metadata: { full_name: fullName },
       });
       if (error) return { ok: false, error: authError(error) };
       userId = data.user.id;

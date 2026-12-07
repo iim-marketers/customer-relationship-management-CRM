@@ -66,7 +66,6 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
     email,
     password,
     email_confirm: true,
-    // Read by the on_auth_user_created trigger to create the profile and the project.
     user_metadata: {
       full_name,
       username,

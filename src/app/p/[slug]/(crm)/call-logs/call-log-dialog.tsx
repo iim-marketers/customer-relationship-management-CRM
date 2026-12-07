@@ -113,6 +113,7 @@ export function CallLogDialog({
           <SelectField
             label="Type"
             name="direction"
+            required
             options={[
               { value: "incoming", label: "Incoming" },
               { value: "outgoing", label: "Outgoing" },
@@ -122,6 +123,7 @@ export function CallLogDialog({
           <SelectField
             label="Status"
             name="status"
+            required
             options={[
               { value: "answered", label: "Answered" },
               { value: "missed", label: "Missed" },
@@ -151,9 +153,10 @@ export function CallLogDialog({
               <span className="text-sm text-muted-foreground">s</span>
             </div>
           </Field>
-          <Field label="Called at">
+          <Field label="Called at" required>
             <DateTimePicker
               name="called_at"
+              required
               defaultValue={defaultWhen}
               presets={false}
             />

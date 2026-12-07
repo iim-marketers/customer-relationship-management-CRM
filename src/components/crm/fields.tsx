@@ -6,10 +6,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-export function Field({ label, htmlFor, className, children }: { label: string; htmlFor?: string; className?: string; children: React.ReactNode }) {
+export function Field({
+  label,
+  htmlFor,
+  required,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  required?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <Label htmlFor={htmlFor} className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <Label htmlFor={htmlFor} required={required} className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {label}
       </Label>
       {children}
@@ -19,7 +31,7 @@ export function Field({ label, htmlFor, className, children }: { label: string; 
 
 export function TextField({ label, name, className, ...props }: { label: string; name: string } & React.ComponentProps<typeof Input>) {
   return (
-    <Field label={label} htmlFor={name} className={className}>
+    <Field label={label} htmlFor={name} required={props.required} className={className}>
       <Input id={name} name={name} {...props} />
     </Field>
   );
@@ -27,7 +39,7 @@ export function TextField({ label, name, className, ...props }: { label: string;
 
 export function TextAreaField({ label, name, className, ...props }: { label: string; name: string } & React.ComponentProps<typeof Textarea>) {
   return (
-    <Field label={label} htmlFor={name} className={className}>
+    <Field label={label} htmlFor={name} required={props.required} className={className}>
       <Textarea id={name} name={name} {...props} />
     </Field>
   );
@@ -53,7 +65,7 @@ export function SelectField({
   required?: boolean;
 }) {
   return (
-    <Field label={label} className={className}>
+    <Field label={label} required={required} className={className}>
       <Select name={name} defaultValue={defaultValue ?? (noneLabel ? "none" : undefined)} required={required}>
         <SelectTrigger className="w-full">
           <SelectValue placeholder={placeholder} />

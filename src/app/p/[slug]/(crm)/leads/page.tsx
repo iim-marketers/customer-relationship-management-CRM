@@ -4,18 +4,14 @@ import {
   CalendarCheckIcon,
   CircleDashedIcon,
   FileUpIcon,
-  KanbanSquareIcon,
-  ListIcon,
   PlusIcon,
   UserRoundXIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { LeadFormDialog } from "@/components/crm/dialogs/lead-form-dialog";
 import { LeadImportDialog } from "@/components/crm/dialogs/lead-import-dialog";
 import { NavTransitionProvider } from "@/components/crm/nav-transition";
-import { NoResults } from "@/components/crm/no-results";
 import {
   ActiveFilters,
   FilterBar,
@@ -40,9 +36,8 @@ import {
   contactSearchFilter,
 } from "@/lib/search";
 import { parseSort } from "@/lib/sorting";
-import { cn, findStage, stageSlug } from "@/lib/utils";
-import { LeadsKanban } from "./leads-kanban";
-import { LeadsBody, TableSkeleton } from "./leads-loading";
+import { findStage, stageSlug } from "@/lib/utils";
+import { TableSkeleton } from "./leads-loading";
 import { QuickFilterChip } from "./quick-filter-chip";
 import { LeadsTable } from "./leads-table";
 
@@ -50,7 +45,6 @@ export const metadata: Metadata = { title: "Leads" };
 
 type SP = {
   q?: string;
-  view?: string;
   stage?: string;
   due?: string;
   branch?: string;
@@ -65,8 +59,6 @@ type SP = {
 };
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SP> };
 
-const KANBAN_LIMIT = 40;
-const LEAD_FILTER_KEYS = ["stage", "due", "branch", "assigned", "source", "service", "range"] as const;
 const LEADS_PAGE_SIZE = 25;
 const LEAD_SORTS = ["name", "stage", "follow_up", "created"] as const;
 const LEAD_LIST_COLS =
@@ -137,7 +129,6 @@ async function Leads({ params, searchParams }: Props) {
   const ctx = await getProjectContext(slug);
   const lookups = await getLookups(slug);
   const cl = clientLookups(lookups);
-  const view = sp.view === "kanban" ? "kanban" : "list";
   const stageId = findStage(lookups.stages, sp.stage)?.id;
   await io();
   const now = new Date();
@@ -205,22 +196,12 @@ async function Leads({ params, searchParams }: Props) {
   ];
   const filters = (
     <FilterBar
-      keep={["view", "q"]}
+      keep={["q"]}
       filters={filterDefs}
       live
       placeholder="Search name, phone or email…"
     />
   );
-
-  const qs = (patch: Partial<SP>) => {
-    const next = new URLSearchParams(
-      Object.entries({ ...sp, ...patch }).filter(([, v]) => v) as [
-        string,
-        string,
-      ][],
-    );
-    return `?${next}`;
-  };
 
   const countOf = async (patch: Partial<SP>) => {
     let q = leadQuery(ctx, { ...sp, ...patch }, clock, true);
@@ -234,92 +215,51 @@ async function Leads({ params, searchParams }: Props) {
     countOf({ assigned: "none" }),
   ]);
 
-  let body: React.ReactNode;
-  let total = 0;
-
-  if (view === "kanban") {
-    const stages = stageId
-      ? lookups.stages.filter((s) => s.id === stageId)
-      : lookups.stages;
-    const columns = await Promise.all(
-      stages.map(async (stage) => {
-        const { data, count } = await leadQuery(ctx, sp, clock)
-          .eq("stage_id", stage.id)
-          .order("created_at", { ascending: false })
-          .limit(KANBAN_LIMIT);
-        return {
-          stage,
-          leads: (data ?? []) as unknown as Lead[],
-          count: count ?? 0,
-        };
-      }),
-    );
-    total = columns.reduce((n, c) => n + c.count, 0);
-    const filtered =
-      cleanSearchTerm(sp.q).length >= MIN_SEARCH_LENGTH ||
-      LEAD_FILTER_KEYS.some((k) => sp[k]);
-    body = filtered && total === 0 ? (
-      <NoResults noun="leads" filterKeys={[...LEAD_FILTER_KEYS]} keep={["view"]} />
-    ) : (
-      <LeadsKanban
-        filtered={filtered}
-        slug={slug}
-        tz={ctx.tz}
-        lookups={cl}
-        columns={columns}
-        canDelete={ctx.canDelete}
-        limit={KANBAN_LIMIT}
-        nowIso={clock.nowIso}
-        todayEndIso={clock.todayEndIso}
-      />
-    );
-  } else {
-    const { page, size, from, to } = pageWindow(sp, LEADS_PAGE_SIZE);
-    const sort = parseSort(sp, LEAD_SORTS, { key: "created", dir: "desc" });
-    let q = leadQuery(
-      ctx,
-      sp,
-      clock,
-      false,
-      sort.key === "stage"
-        ? `${LEAD_LIST_COLS}, stage:lead_stages(position)`
-        : LEAD_LIST_COLS,
-    );
-    if (stageId) q = q.eq("stage_id", stageId);
-    if (sort.key === "name") q = q.order("name", { ascending: sort.ascending });
-    else if (sort.key === "stage")
-      q = q.order("stage(position)", { ascending: sort.ascending });
-    else if (sort.key === "follow_up")
-      q = q.order("follow_up_at", {
-        ascending: sort.ascending,
-        nullsFirst: false,
-      });
-    const { data, count } = await q
-      .order("created_at", {
-        ascending: sort.key === "created" ? sort.ascending : false,
-      })
-      .order("id")
-      .range(from, to);
-    total = count ?? 0;
-    body = (
-      <LeadsTable
-        slug={slug}
-        tz={ctx.tz}
-        lookups={cl}
-        leads={(data ?? []) as unknown as Lead[]}
-        page={page}
-        pageSize={size}
-        defaultPageSize={LEADS_PAGE_SIZE}
-        total={total}
-        pathname={`/p/${slug}/leads`}
-        searchParams={sp}
-        sort={{ key: sort.key, dir: sort.dir }}
-        canDelete={ctx.canDelete}
-        nowIso={clock.nowIso}
-        todayEndIso={clock.todayEndIso}
-      />
-    );
-  }
+  const { page, size, from, to } = pageWindow(sp, LEADS_PAGE_SIZE);
+  const sort = parseSort(sp, LEAD_SORTS, { key: "created", dir: "desc" });
+  let q = leadQuery(
+    ctx,
+    sp,
+    clock,
+    false,
+    sort.key === "stage"
+      ? `${LEAD_LIST_COLS}, stage:lead_stages(position)`
+      : LEAD_LIST_COLS,
+  );
+  if (stageId) q = q.eq("stage_id", stageId);
+  if (sort.key === "name") q = q.order("name", { ascending: sort.ascending });
+  else if (sort.key === "stage")
+    q = q.order("stage(position)", { ascending: sort.ascending });
+  else if (sort.key === "follow_up")
+    q = q.order("follow_up_at", {
+      ascending: sort.ascending,
+      nullsFirst: false,
+    });
+  const { data, count } = await q
+    .order("created_at", {
+      ascending: sort.key === "created" ? sort.ascending : false,
+    })
+    .order("id")
+    .range(from, to);
+  const total = count ?? 0;
+  const body = (
+    <LeadsTable
+      slug={slug}
+      tz={ctx.tz}
+      lookups={cl}
+      leads={(data ?? []) as unknown as Lead[]}
+      page={page}
+      pageSize={size}
+      defaultPageSize={LEADS_PAGE_SIZE}
+      total={total}
+      pathname={`/p/${slug}/leads`}
+      searchParams={sp}
+      sort={{ key: sort.key, dir: sort.dir }}
+      canDelete={ctx.canDelete}
+      nowIso={clock.nowIso}
+      todayEndIso={clock.todayEndIso}
+    />
+  );
 
   const [overdue, dueToday, noFollowUp, unassigned] = await counts;
   const quick = [
@@ -366,7 +306,7 @@ async function Leads({ params, searchParams }: Props) {
                 </Button>
               }
             />
-            <ViewSwitcher view={view} qs={qs} />
+            <RefreshButton />
           </>
         }
         className="mb-3"
@@ -389,12 +329,12 @@ async function Leads({ params, searchParams }: Props) {
         ))}
         <ActiveFilters
           filters={filterDefs}
-          keep={["view", "q"]}
+          keep={["q"]}
           hide={["due", "assigned:none"]}
           className="ml-auto pl-2"
         />
       </nav>
-      <LeadsBody view={view}>{body}</LeadsBody>
+      {body}
     </NavTransitionProvider>
   );
 }
@@ -419,41 +359,3 @@ const DUE_OPTIONS = [
     tone: "text-muted-foreground",
   },
 ];
-
-function ViewSwitcher({
-  view,
-  qs,
-}: {
-  view: "kanban" | "list";
-  qs: (p: Partial<SP>) => string;
-}) {
-  const views = [
-    { key: "list", label: "List", icon: ListIcon },
-    { key: "kanban", label: "Kanban", icon: KanbanSquareIcon },
-  ] as const;
-  return (
-    <>
-      <RefreshButton />
-      <div className="flex rounded-md border bg-card">
-        {views.map((v, i) => (
-          <Link
-            key={v.key}
-            href={qs({
-              view: v.key === "list" ? undefined : v.key,
-              page: undefined,
-            })}
-            aria-label={`${v.label} view`}
-            title={v.label}
-            className={cn(
-              "grid h-8 w-9 place-items-center text-muted-foreground transition hover:bg-muted hover:text-foreground",
-              i > 0 && "border-l",
-              view === v.key && "bg-secondary text-foreground",
-            )}
-          >
-            <v.icon className="size-4" />
-          </Link>
-        ))}
-      </div>
-    </>
-  );
-}

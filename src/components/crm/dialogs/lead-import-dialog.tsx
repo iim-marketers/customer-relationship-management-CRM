@@ -68,6 +68,7 @@ import {
   phoneKey,
   phoneText,
 } from "@/lib/lead-import";
+import { RequiredMark } from "@/components/ui/label";
 import type { ClientLookups } from "@/lib/project";
 import { cn } from "@/lib/utils";
 
@@ -537,7 +538,10 @@ export function LeadImportDialog({
                           ) : (
                             <CircleDashedIcon className="size-4 shrink-0 text-muted-foreground/50" />
                           )}
-                          {f.label}
+                          <span>
+                            {f.label}
+                            {required && <RequiredMark className="ms-0.5" />}
+                          </span>
                           {required && (
                             <span className="text-[10px] font-normal text-muted-foreground">
                               {f.key === "name" ? "or Phone" : "or Name"}
@@ -605,7 +609,7 @@ export function LeadImportDialog({
               <section className="space-y-3">
                 <SectionTitle title="Defaults for empty cells" />
                 <div className="grid gap-3 rounded-xl border bg-muted/30 p-4 sm:grid-cols-3">
-                  <Field label="Stage">
+                  <Field label="Stage" required>
                     <Select
                       value={defaults.stage}
                       onValueChange={(v) =>

@@ -1,6 +1,6 @@
 import {
   BuildingIcon,
-  KanbanSquareIcon,
+  ListOrderedIcon,
   MegaphoneIcon,
   PackageIcon,
   SlidersHorizontalIcon,
@@ -31,7 +31,7 @@ type Props = {
 const SECTIONS = [
   { key: "users", title: "Users & roles", icon: UsersRoundIcon, blurb: "Create CRM logins and control Owner, Admin, Manager and Agent access." },
   { key: "branches", title: "Branches", icon: BuildingIcon, blurb: "Manage branch name, code, city, address, phone and activation." },
-  { key: "stages", title: "Pipeline stages", icon: KanbanSquareIcon, blurb: "The columns of your lead pipeline, their order and colour." },
+  { key: "stages", title: "Pipeline stages", icon: ListOrderedIcon, blurb: "The stages of your lead pipeline, their order and colour." },
   { key: "sources", title: "Lead sources", icon: MegaphoneIcon, blurb: "Website, WhatsApp, Meta, Google Ads, IVR, walk-in and custom sources." },
   { key: "services", title: "Services", icon: PackageIcon, blurb: "What you offer — used on leads, appointments and reports." },
   { key: "api", title: "Integrations / API", icon: WebhookIcon, blurb: "Website forms, Google Ads lead forms and the developer API." },

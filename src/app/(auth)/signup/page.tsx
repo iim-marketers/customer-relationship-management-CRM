@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { KanbanSquareIcon } from "lucide-react";
 import Link from "next/link";
 import { BrandMark } from "@/components/brand";
+import { LogoMark } from "@/components/logo";
 import { FEATURES, featureTile } from "@/components/site/features";
 import { scriptFont } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
@@ -29,9 +29,7 @@ export default function SignupPage() {
           href="/"
           className="relative inline-flex items-center gap-2 text-lg font-semibold tracking-tight"
         >
-          <span className="grid size-8 place-items-center rounded-lg bg-white/10 ring-1 ring-white/20 backdrop-blur">
-            <KanbanSquareIcon className="size-4.5" />
-          </span>
+          <LogoMark />
           CRM
         </Link>
 
