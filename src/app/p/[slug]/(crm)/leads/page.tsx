@@ -127,9 +127,8 @@ async function Leads({ params, searchParams }: Props) {
   const { slug } = await params;
   const sp = await searchParams;
   const ctx = await getProjectContext(slug);
-  const lookups = await getLookups(slug);
-  const cl = clientLookups(lookups);
-  const stageId = findStage(lookups.stages, sp.stage)?.id;
+  const lookupsPromise = getLookups(slug);
+  const stageId = sp.stage ? findStage((await lookupsPromise).stages, sp.stage)?.id : undefined;
   await io();
   const now = new Date();
   const range = resolveRange(sp.range, ctx.tz, now);
@@ -139,6 +138,47 @@ async function Leads({ params, searchParams }: Props) {
     nowIso: now.toISOString(),
     todayEndIso: today.to.toISOString(),
   };
+
+  const countOf = async (patch: Partial<SP>) => {
+    let q = leadQuery(ctx, { ...sp, ...patch }, clock, true);
+    if (stageId) q = q.eq("stage_id", stageId);
+    return (await q).count ?? 0;
+  };
+  const counts = Promise.all([
+    countOf({ due: "overdue" }),
+    countOf({ due: "today" }),
+    countOf({ due: "none" }),
+    countOf({ assigned: "none" }),
+  ]);
+
+  const { page, size, from, to } = pageWindow(sp, LEADS_PAGE_SIZE);
+  const sort = parseSort(sp, LEAD_SORTS, { key: "created", dir: "desc" });
+  let q = leadQuery(
+    ctx,
+    sp,
+    clock,
+    false,
+    sort.key === "stage"
+      ? `${LEAD_LIST_COLS}, stage:lead_stages(position)`
+      : LEAD_LIST_COLS,
+  );
+  if (stageId) q = q.eq("stage_id", stageId);
+  if (sort.key === "name") q = q.order("name", { ascending: sort.ascending });
+  else if (sort.key === "stage")
+    q = q.order("stage(position)", { ascending: sort.ascending });
+  else if (sort.key === "follow_up")
+    q = q.order("follow_up_at", {
+      ascending: sort.ascending,
+      nullsFirst: false,
+    });
+  const listQuery = q
+    .order("created_at", {
+      ascending: sort.key === "created" ? sort.ascending : false,
+    })
+    .order("id")
+    .range(from, to);
+  const [lookups, { data, count }] = await Promise.all([lookupsPromise, listQuery]);
+  const cl = clientLookups(lookups);
 
   const filterDefs: FilterDef[] = [
     {
@@ -203,44 +243,6 @@ async function Leads({ params, searchParams }: Props) {
     />
   );
 
-  const countOf = async (patch: Partial<SP>) => {
-    let q = leadQuery(ctx, { ...sp, ...patch }, clock, true);
-    if (stageId) q = q.eq("stage_id", stageId);
-    return (await q).count ?? 0;
-  };
-  const counts = Promise.all([
-    countOf({ due: "overdue" }),
-    countOf({ due: "today" }),
-    countOf({ due: "none" }),
-    countOf({ assigned: "none" }),
-  ]);
-
-  const { page, size, from, to } = pageWindow(sp, LEADS_PAGE_SIZE);
-  const sort = parseSort(sp, LEAD_SORTS, { key: "created", dir: "desc" });
-  let q = leadQuery(
-    ctx,
-    sp,
-    clock,
-    false,
-    sort.key === "stage"
-      ? `${LEAD_LIST_COLS}, stage:lead_stages(position)`
-      : LEAD_LIST_COLS,
-  );
-  if (stageId) q = q.eq("stage_id", stageId);
-  if (sort.key === "name") q = q.order("name", { ascending: sort.ascending });
-  else if (sort.key === "stage")
-    q = q.order("stage(position)", { ascending: sort.ascending });
-  else if (sort.key === "follow_up")
-    q = q.order("follow_up_at", {
-      ascending: sort.ascending,
-      nullsFirst: false,
-    });
-  const { data, count } = await q
-    .order("created_at", {
-      ascending: sort.key === "created" ? sort.ascending : false,
-    })
-    .order("id")
-    .range(from, to);
   const total = count ?? 0;
   const body = (
     <LeadsTable

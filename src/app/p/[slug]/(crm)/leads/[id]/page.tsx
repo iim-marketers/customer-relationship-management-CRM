@@ -72,18 +72,15 @@ async function LeadDetail({ params }: Props) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const ctx = await getProjectContext(slug);
   const { supabase, project, tz, base, user } = ctx;
-  const lookups = await getLookups(slug);
 
-  const { data: lead } = await supabase
-    .from("leads")
-    .select("*")
-    .eq("id", id)
-    .eq("project_id", project.id)
-    .maybeSingle<Lead>();
-  if (!lead) notFound();
-
-  const phoneKey = lead.phone?.replace(/\D/g, "").slice(-10);
-  const [activities, appointments, tasks, calls] = await Promise.all([
+  const [lookups, { data: lead }, activities, appointments, tasks] = await Promise.all([
+    getLookups(slug),
+    supabase
+      .from("leads")
+      .select("*")
+      .eq("id", id)
+      .eq("project_id", project.id)
+      .maybeSingle<Lead>(),
     supabase
       .from("lead_activities")
       .select("id, type, body, created_at, author:profiles(full_name, email)")
@@ -100,21 +97,24 @@ async function LeadDetail({ params }: Props) {
       .select("id, title, notes, due_at, lead_id, assigned_to, completed_at")
       .eq("lead_id", id)
       .order("due_at"),
-    phoneKey && phoneKey.length >= 7
-      ? supabase
-          .from("call_logs")
-          .select("*")
-          .eq("project_id", project.id)
-          .or(`lead_id.eq.${id},phone.ilike.%${phoneKey}`)
-          .order("called_at", { ascending: false })
-          .limit(20)
-      : supabase
-          .from("call_logs")
-          .select("*")
-          .eq("lead_id", id)
-          .order("called_at", { ascending: false })
-          .limit(20),
   ]);
+  if (!lead) notFound();
+
+  const phoneKey = lead.phone?.replace(/\D/g, "").slice(-10);
+  const calls = await (phoneKey && phoneKey.length >= 7
+    ? supabase
+        .from("call_logs")
+        .select("*")
+        .eq("project_id", project.id)
+        .or(`lead_id.eq.${id},phone.ilike.%${phoneKey}`)
+        .order("called_at", { ascending: false })
+        .limit(20)
+    : supabase
+        .from("call_logs")
+        .select("*")
+        .eq("lead_id", id)
+        .order("called_at", { ascending: false })
+        .limit(20));
 
   const cl = clientLookups(lookups);
   const singular = project.contact_label.replace(/s$/, "");

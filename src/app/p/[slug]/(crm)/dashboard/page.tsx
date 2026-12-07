@@ -68,13 +68,13 @@ async function Dashboard({ params, searchParams }: Props) {
   const { range } = await searchParams;
   const ctx = await getProjectContext(slug);
   const { supabase, project, tz, base } = ctx;
-  const lookups = await getLookups(slug);
   await io();
   const now = new Date();
   const r = resolveRange(range, tz, now);
   const pid = project.id;
 
-  const [stats, repeats, followUps, upcoming, recent] = await Promise.all([
+  const [lookups, stats, repeats, followUps, upcoming, recent] = await Promise.all([
+    getLookups(slug),
     supabase.rpc("dashboard_stats", {
       p_project: pid,
       p_from: r.from?.toISOString() ?? null,

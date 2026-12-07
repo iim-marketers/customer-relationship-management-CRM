@@ -52,7 +52,7 @@ async function Settings({ params, searchParams }: Props) {
   const { slug } = await params;
   const { tab } = await searchParams;
   const ctx = await getProjectContext(slug);
-  const lookups = await getLookups(slug);
+  const lookupsPromise = getLookups(slug);
   const active: SectionKey = SECTIONS.some((s) => s.key === tab) ? (tab as SectionKey) : "users";
 
   const [{ data: secret }, { data: integrationData }] = ctx.isAdmin
@@ -68,6 +68,7 @@ async function Settings({ params, searchParams }: Props) {
       ])
     : [{ data: null }, { data: null }];
   const integrations = (integrationData ?? []) as IntegrationRow[];
+  const lookups = await lookupsPromise;
 
   const counts: Record<SectionKey, React.ReactNode> = {
     users: lookups.members.length,

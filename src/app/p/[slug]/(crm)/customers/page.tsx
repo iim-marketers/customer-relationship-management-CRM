@@ -79,7 +79,7 @@ async function Contacts({
   const { slug } = await params;
   const sp = await searchParams;
   const ctx = await getProjectContext(slug);
-  const lookups = await getLookups(slug);
+  const lookupsPromise = getLookups(slug);
   await io();
   const range = resolveRange(sp.range, ctx.tz, new Date());
   const { page, size, from, to } = pageWindow(sp);
@@ -110,7 +110,7 @@ async function Contacts({
   if (range.from) query = query.gte("created_at", range.from.toISOString());
   if (range.to) query = query.lt("created_at", range.to.toISOString());
 
-  const { data, count, error } = await query;
+  const [lookups, { data, count, error }] = await Promise.all([lookupsPromise, query]);
   const rows = (data ?? []) as unknown as (Contact & {
     appointments: { count: number }[];
   })[];

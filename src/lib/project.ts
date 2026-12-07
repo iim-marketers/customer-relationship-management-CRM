@@ -5,41 +5,43 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, Member, MemberRole, Profile, Project, Service, Source, Stage } from "@/lib/types";
 
-export const requireUser = cache(async (next?: string) => {
+type SessionUser = { id: string; email: string | undefined };
+
+async function sessionUser() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) {
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  const user: SessionUser | null = claims?.sub ? { id: claims.sub, email: claims.email } : null;
+  return { supabase, user };
+}
+
+export const requireUser = cache(async (next?: string) => {
+  const { supabase, user } = await sessionUser();
+  if (!user) {
     redirect(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   }
-  return { supabase, user: data.user };
+  return { supabase, user };
 });
 
 export const getProjectContext = cache(async (slug: string) => {
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect(`/login?next=${encodeURIComponent(`/p/${slug}/dashboard`)}`);
-
-  const { data: project } = await supabase
-    .from("projects")
-    .select("id, name, slug, industry, contact_label, logo_url, timezone, created_at")
-    .eq("slug", slug)
-    .maybeSingle<Project>();
-
-  if (!project) redirect("/projects");
+  const { supabase, user } = await sessionUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(`/p/${slug}/dashboard`)}`);
 
   const { data: member } = await supabase
     .from("project_members")
-    .select("role, branch_id, is_active, profile:profiles(id, full_name, email)")
-    .eq("project_id", project.id)
-    .eq("user_id", auth.user.id)
-    .maybeSingle<{ role: MemberRole; branch_id: string | null; is_active: boolean; profile: Profile | null }>();
+    .select(
+      "role, branch_id, is_active, profile:profiles(id, full_name, email), project:projects!inner(id, name, slug, industry, contact_label, logo_url, timezone, created_at)",
+    )
+    .eq("user_id", user.id)
+    .eq("project.slug", slug)
+    .maybeSingle<{ role: MemberRole; branch_id: string | null; is_active: boolean; profile: Profile | null; project: Project }>();
 
-  if (!member || !member.is_active) redirect("/projects");
+  if (!member || !member.is_active || !member.project) redirect("/projects");
 
-  const role = member.role;
+  const { project, role } = member;
   return {
     supabase,
-    user: auth.user,
+    user,
     project,
     role,
     profile: member.profile,

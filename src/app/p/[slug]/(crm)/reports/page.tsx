@@ -67,7 +67,7 @@ async function Reports({
   const { slug } = await params;
   const sp = await searchParams;
   const ctx = await getProjectContext(slug);
-  const lookups = await getLookups(slug);
+  const lookupsPromise = getLookups(slug);
   await io();
   const now = new Date();
   const range = resolveRange(sp.range, ctx.tz, now);
@@ -82,6 +82,7 @@ async function Reports({
     p_assigned: sp.assigned ?? null,
   });
   const r = data as Report | null;
+  const lookups = await lookupsPromise;
 
   const filters = [
     ...(lookups.multiBranch
