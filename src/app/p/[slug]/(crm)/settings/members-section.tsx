@@ -111,6 +111,7 @@ function AddMemberDialog({
           <TextField
             label="Full name"
             name="full_name"
+            required
             placeholder="e.g. Anita Sharma"
             className="sm:col-span-2"
           />
@@ -125,6 +126,7 @@ function AddMemberDialog({
             label="Password"
             name="password"
             type="password"
+            required
             minLength={8}
             autoComplete="new-password"
             placeholder="Min 8 characters"
@@ -134,6 +136,7 @@ function AddMemberDialog({
             name="role"
             options={roleOptions("admin", false)}
             defaultValue="agent"
+            required
             className="sm:col-span-2"
           />
           <BranchField
@@ -209,6 +212,7 @@ function EditMemberDialog({
               name="role"
               options={roleOptions(viewerRole, true)}
               defaultValue={member.role}
+              required
             />
           )}
           <BranchField

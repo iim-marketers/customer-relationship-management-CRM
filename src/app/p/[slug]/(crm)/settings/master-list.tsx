@@ -71,7 +71,7 @@ function RecordDialog({
             }
             if (f.type === "color") {
               return (
-                <Field key={f.name} label={f.label} htmlFor={`m-${f.name}`}>
+                <Field key={f.name} label={f.label} htmlFor={`m-${f.name}`} required>
                   <input
                     id={`m-${f.name}`}
                     name={f.name}
@@ -90,6 +90,7 @@ function RecordDialog({
                   name={f.name}
                   options={f.options ?? []}
                   defaultValue={(value as string) ?? f.options?.[0]?.value}
+                  required
                 />
               );
             }

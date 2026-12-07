@@ -74,7 +74,7 @@ function EmailStep({ state, action }: { state: Extract<ForgotState, { step: "ema
       <form action={action} className="space-y-4">
         <input type="hidden" name="intent" value="send" />
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email" required>Email</Label>
           <Input
             id="email"
             name="email"
@@ -121,7 +121,7 @@ function CodeStep({
       <form action={action} className="space-y-4">
         <input type="hidden" name="email" value={state.email} />
         <div className="space-y-2">
-          <Label htmlFor="code">Verification code</Label>
+          <Label htmlFor="code" required>Verification code</Label>
           <Input
             id="code"
             name="code"
@@ -143,7 +143,7 @@ function CodeStep({
           <FieldError>{errors.error("code")}</FieldError>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">New password</Label>
+          <Label htmlFor="password" required>New password</Label>
           <PasswordInput
             id="password"
             name="password"
@@ -166,7 +166,7 @@ function CodeStep({
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="confirm_password">Confirm new password</Label>
+          <Label htmlFor="confirm_password" required>Confirm new password</Label>
           <PasswordInput
             id="confirm_password"
             name="confirm_password"

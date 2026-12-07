@@ -13,7 +13,7 @@ settings and a branded login page. One person can belong to many projects and sw
 | **Forgot password** | `/forgot-password` emails a 6-digit code (via Resend). The code is valid for 10 minutes and allows 5 tries; then the user sets a new password and is signed in. |
 | **Dashboard** | KPIs, stage pipeline, repeat enquiries, follow-up queue, upcoming appointments, newest leads. |
 | **To-Do** | Week strip, overdue section, follow-ups + tasks per day, stage chips, snooze. |
-| **Leads** | Kanban with drag-and-drop between stages, or a paginated list. Filters for status, branch, assignee, source, service and date range. Same phone number = repeat enquiry, not a duplicate. |
+| **Leads** | Paginated, sortable list with an inline stage dropdown. Filters for status, branch, assignee, source, service and date range. Same phone number = repeat enquiry, not a duplicate. |
 | **Lead detail** | Stage pills, follow-up scheduler, activity timeline + notes, appointments, tasks, calls, convert to customer. |
 | **Appointments** | Day view with week strip, booking, status changes, reschedule. Marking a no-show moves the lead to "No Show". |
 | **Customers** | Renamed per project (Patients, Clients, Students…). List + detail with appointments and call history. |

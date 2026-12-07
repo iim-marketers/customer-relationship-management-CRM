@@ -45,7 +45,7 @@ export const MASTER_TABLES = {
   lead_stages: {
     title: "Pipeline stages",
     singular: "stage",
-    description: "Columns of the lead kanban. Moving a lead to a “won” stage converts it; “lost” stages clear follow-ups.",
+    description: "Stages of your lead pipeline. Moving a lead to a “won” stage converts it; “lost” stages clear follow-ups.",
     fields: [
       { name: "name", label: "Name", type: "text", required: true, placeholder: "e.g. Contacted", column: true },
       { name: "color", label: "Colour", type: "color" },

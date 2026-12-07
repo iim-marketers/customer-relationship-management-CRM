@@ -51,7 +51,7 @@ export function ProfileSection({ project, isAdmin, isOwner }: { project: Project
             options={INDUSTRIES.map((i) => ({ value: i.value, label: i.label }))}
             defaultValue={project.industry}
           />
-          <SelectField label="Timezone" name="timezone" options={zones.map((z) => ({ value: z, label: z.replace("_", " ") }))} defaultValue={project.timezone} />
+          <SelectField label="Timezone" name="timezone" required options={zones.map((z) => ({ value: z, label: z.replace("_", " ") }))} defaultValue={project.timezone} />
           <LogoField projectId={project.id} name={name} value={logo} onChange={setLogo} disabled={!isAdmin} />
           {isAdmin && (
             <SubmitButton pending={pending} className="sm:col-span-2 sm:justify-self-start">

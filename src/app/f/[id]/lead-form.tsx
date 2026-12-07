@@ -51,10 +51,10 @@ export function LeadForm({ publicId }: { publicId: string }) {
 
   return (
     <form action={action} method="POST" onSubmit={submit} className="grid gap-4">
-      <Field label="Name" htmlFor="lf-name">
+      <Field label="Name" htmlFor="lf-name" required>
         <Input id="lf-name" name="name" autoComplete="name" required maxLength={120} />
       </Field>
-      <Field label="Phone" htmlFor="lf-phone">
+      <Field label="Phone" htmlFor="lf-phone" required>
         <Input id="lf-phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" required maxLength={30} />
       </Field>
       <Field label="Email (optional)" htmlFor="lf-email">

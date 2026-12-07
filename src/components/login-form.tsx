@@ -22,7 +22,7 @@ export function LoginForm() {
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={params.get("next") ?? ""} />
       <div className="space-y-2">
-        <Label htmlFor="identifier">Email or username</Label>
+        <Label htmlFor="identifier" required>Email or username</Label>
         <Input
           id="identifier"
           name="identifier"
@@ -38,7 +38,7 @@ export function LoginForm() {
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password" required>Password</Label>
           <Link
             href="/forgot-password"
             className="text-sm font-medium text-primary hover:underline"

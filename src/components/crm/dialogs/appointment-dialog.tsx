@@ -41,7 +41,7 @@ export function AppointmentDialog({
           <DialogTitle>Book appointment</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmitForm((fd) => run(() => createAppointment(slug, fd), () => setOpen(false)))} className="grid gap-4 sm:grid-cols-2">
-          <Field label="For" className="sm:col-span-2">
+          <Field label="For" required className="sm:col-span-2">
             <input type="hidden" name="lead_id" value={picked?.kind === "lead" ? picked.id : ""} />
             <input type="hidden" name="contact_id" value={picked?.kind === "contact" ? picked.id : ""} />
             {record ? (
@@ -50,12 +50,13 @@ export function AppointmentDialog({
               <RecordPicker projectId={projectId} contactLabel={contactLabel} value={picked} onChange={setPicked} />
             )}
           </Field>
-          <Field label="Date & time">
+          <Field label="Date & time" required>
             <DateTimePicker name="scheduled_at" required defaultValue={defaultWhen} />
           </Field>
           <SelectField
             label="Duration"
             name="duration_minutes"
+            required
             options={[15, 30, 45, 60, 90, 120].map((m) => ({ value: String(m), label: `${m} min` }))}
             defaultValue="30"
           />

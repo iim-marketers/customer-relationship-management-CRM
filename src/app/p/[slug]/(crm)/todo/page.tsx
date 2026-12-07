@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { addDaysYmd, dayBounds, fmt, isYmd, toZonedInput, weekStart, ymdInTz } from "@/lib/dates";
 import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
 import { findStage, stageSlug } from "@/lib/utils";
-import { TodoBoard, TodoSkeleton, type TodoItem } from "./todo-board";
+import { TodoList, TodoSkeleton, type TodoItem } from "./todo-list";
 
 export const metadata: Metadata = { title: "To-Do" };
 
@@ -150,7 +150,7 @@ async function Todo({ params, searchParams }: Props) {
         }
       />
       <DayStrip selected={selected} today={today} marked={[...marked]} />
-      <TodoBoard
+      <TodoList
         slug={slug}
         tz={tz}
         userId={user.id}

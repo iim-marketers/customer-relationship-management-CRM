@@ -61,7 +61,7 @@ export type TodoItem = {
   done: boolean;
 };
 
-export function TodoBoard({
+export function TodoList({
   slug,
   tz,
   userId,

@@ -610,7 +610,7 @@ function IntegrationDialog({
                 : "Google Ads – Search campaign"
             }
           />
-          <Field label="Lead source" htmlFor="integration-source">
+          <Field label="Lead source" htmlFor="integration-source" required>
             <Input
               id="integration-source"
               name="source"

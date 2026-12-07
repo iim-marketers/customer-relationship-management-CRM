@@ -62,7 +62,7 @@ export function LeadsTable({
       <NoResults
         noun="leads"
         filterKeys={["stage", "due", "branch", "assigned", "source", "service", "range"]}
-        keep={["view", "sort", "dir", "size"]}
+        keep={["sort", "dir", "size"]}
         empty={
           <EmptyState icon={InboxIcon} title="No leads yet">
             Add a lead or import a list to start building your pipeline.

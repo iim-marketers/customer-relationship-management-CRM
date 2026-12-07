@@ -1,23 +1,8 @@
 "use client";
 
-import { useNavTransition } from "@/components/crm/nav-transition";
 import { useFitCount } from "@/components/crm/use-fit-count";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
-
-const SCREEN_FILL = "h-[calc(100svh-12.5rem)] min-h-96";
-
-export function LeadsBody({ view, children }: { view: "list" | "kanban"; children: React.ReactNode }) {
-  const [pending] = useNavTransition();
-  if (view === "list") return children;
-  return (
-    <>
-      <div className={pending ? "hidden" : "contents"}>{children}</div>
-      {pending && <KanbanSkeleton />}
-    </>
-  );
-}
 
 const NAME_WIDTHS = ["w-24", "w-32", "w-28", "w-20", "w-36", "w-24", "w-28", "w-32"];
 
@@ -79,30 +64,6 @@ export function TableSkeleton() {
             <Skeleton className="ml-auto h-3.5 w-20 shrink-0" />
             <Skeleton className="size-5 shrink-0 rounded-md" />
           </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function KanbanSkeleton() {
-  return (
-    <div aria-busy="true" aria-label="Loading leads" className="flex gap-3 overflow-hidden">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <KanbanSkeletonColumn key={i} />
-      ))}
-    </div>
-  );
-}
-
-function KanbanSkeletonColumn() {
-  const [ref, count] = useFitCount<HTMLDivElement>("parent");
-  return (
-    <div className={cn("w-[85vw] max-w-72 shrink-0 rounded-lg border bg-muted/40 p-2 sm:w-72", SCREEN_FILL)}>
-      <Skeleton className="mx-1 mt-1 mb-3 h-4 w-28" />
-      <div className="flex h-[calc(100%-2rem)] flex-col gap-2">
-        {Array.from({ length: count }).map((_, j) => (
-          <Skeleton key={j} ref={j === 0 ? ref : undefined} className="h-32 shrink-0 rounded-md bg-card" />
         ))}
       </div>
     </div>
