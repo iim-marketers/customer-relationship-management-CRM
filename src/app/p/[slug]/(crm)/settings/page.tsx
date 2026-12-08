@@ -19,6 +19,7 @@ import { IntegrationsSection } from "./integrations-section";
 import { MasterList, type MasterRow } from "./master-list";
 import { MembersSection, type MemberRow } from "./members-section";
 import { ProfileSection } from "./profile-section";
+import { SettingsNav } from "./settings-nav";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -130,11 +131,11 @@ async function Settings({ params, searchParams }: Props) {
         }
       />
 
-      <div className="grid overflow-clip rounded-xl border bg-card shadow-xs lg:grid-cols-[15rem_1fr]">
-        <aside className="border-b bg-muted/40 lg:border-r lg:border-b-0">
-          <nav
-            aria-label="Settings sections"
-            className="flex gap-1 overflow-x-auto p-2 lg:sticky lg:top-12 lg:flex-col lg:gap-5 lg:overflow-visible lg:p-3"
+      <div className="grid min-w-0 grid-cols-1 overflow-clip rounded-xl border bg-card shadow-xs lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="min-w-0 border-b bg-muted/40 lg:border-r lg:border-b-0">
+          <SettingsNav
+            active={active}
+            className="relative flex snap-x scroll-px-2 gap-1 overflow-x-auto overscroll-x-contain p-2 [scrollbar-width:none] lg:sticky lg:top-12 lg:snap-none lg:flex-col lg:gap-5 lg:overflow-visible lg:p-3 [&::-webkit-scrollbar]:hidden"
           >
             {GROUPS.map((group) => (
               <div key={group} className="flex shrink-0 gap-1 lg:flex-col">
@@ -151,7 +152,7 @@ async function Settings({ params, searchParams }: Props) {
                       scroll={false}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground",
+                        "relative flex shrink-0 snap-start items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground",
                         isActive &&
                           "bg-background font-medium text-foreground shadow-xs ring-1 ring-border",
                       )}
@@ -185,11 +186,11 @@ async function Settings({ params, searchParams }: Props) {
                 })}
               </div>
             ))}
-          </nav>
+          </SettingsNav>
         </aside>
 
         <section className="min-w-0">
-          <header className="flex items-center gap-3 border-b px-5 py-4">
+          <header className="flex items-center gap-3 border-b px-4 py-3.5 sm:px-5 sm:py-4">
             <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
               <section.icon className="size-4.5" />
             </span>
@@ -202,7 +203,7 @@ async function Settings({ params, searchParams }: Props) {
               </h2>
             </div>
           </header>
-          <div className="p-5">
+          <div className="p-4 sm:p-5">
             {active === "users" && (
               <MembersSection
                 slug={slug}
@@ -280,13 +281,13 @@ function SettingsSkeleton() {
   return (
     <div className="space-y-4 pt-3">
       <Skeleton className="h-10 w-56" />
-      <div className="grid overflow-hidden rounded-xl border bg-card lg:grid-cols-[15rem_1fr]">
-        <div className="flex gap-2 border-b bg-muted/40 p-3 lg:flex-col lg:border-r lg:border-b-0">
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border bg-card lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <div className="flex gap-2 overflow-hidden border-b bg-muted/40 p-2 lg:flex-col lg:border-r lg:border-b-0 lg:p-3">
           {Array.from({ length: 7 }).map((_, i) => (
             <Skeleton key={i} className="h-8 w-28 shrink-0 lg:w-full" />
           ))}
         </div>
-        <div className="space-y-4 p-5">
+        <div className="space-y-4 p-4 sm:p-5">
           <Skeleton className="h-9 w-48" />
           <Skeleton className="h-72 w-full" />
         </div>

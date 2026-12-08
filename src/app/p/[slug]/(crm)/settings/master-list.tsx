@@ -263,7 +263,9 @@ export function MasterList({ slug, table, rows, isAdmin }: { slug: string; table
               })}
             </TableBody>
           </Table>
-          <TablePagination {...view.pagination} sizes={[10, 25, 50]} noun={config.title.toLowerCase()} />
+          {rows.length > 10 && (
+            <TablePagination {...view.pagination} sizes={[10, 25, 50]} noun={config.title.toLowerCase()} />
+          )}
         </div>
       )}
     </div>
