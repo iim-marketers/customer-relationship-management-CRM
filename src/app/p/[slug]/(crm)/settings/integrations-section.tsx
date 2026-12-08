@@ -176,7 +176,7 @@ export function IntegrationsSection({
         lead.
       </p>
 
-      {origin && isPrivateOrigin(origin) && (
+      {/* {origin && isPrivateOrigin(origin) && (
         <div className="flex gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
           <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-amber-500" />
           <p>
@@ -187,7 +187,7 @@ export function IntegrationsSection({
             while testing) before connecting live sources.
           </p>
         </div>
-      )}
+      )} */}
 
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
@@ -219,7 +219,9 @@ export function IntegrationsSection({
                 <ConnectorCard
                   key={source.key}
                   source={source}
-                  onClick={sourceAction(source.key, setCreating, () => setApiOpen(true))}
+                  onClick={sourceAction(source.key, setCreating, () =>
+                    setApiOpen(true),
+                  )}
                 />
               ))}
             </div>
@@ -322,19 +324,54 @@ type Source = {
 };
 
 const SOURCES: Source[] = [
-  { key: "website_form", title: "Website form", description: "Embed, share a link, or connect your own form.", icon: WebsiteFormIcon, actionLabel: "Add form" },
-  { key: "google_ads", title: "Google Ads", description: "Instant leads from your lead form assets.", icon: GoogleAdsLogo, actionLabel: "Connect" },
-  { key: "meta", title: "Meta Lead Ads", description: "Facebook and Instagram instant forms.", icon: MetaLogo, actionLabel: "Coming soon", soon: true },
-  { key: "api", title: "Developer API", description: "For Zapier, Make, Pabbly or your own code.", icon: DeveloperApiIcon, actionLabel: "View API key" },
+  {
+    key: "website_form",
+    title: "Website form",
+    description: "Embed, share a link, or connect your own form.",
+    icon: WebsiteFormIcon,
+    actionLabel: "Add form",
+  },
+  {
+    key: "google_ads",
+    title: "Google Ads",
+    description: "Instant leads from your lead form assets.",
+    icon: GoogleAdsLogo,
+    actionLabel: "Connect",
+  },
+  {
+    key: "meta",
+    title: "Meta Lead Ads",
+    description: "Facebook and Instagram instant forms.",
+    icon: MetaLogo,
+    actionLabel: "Coming soon",
+    soon: true,
+  },
+  {
+    key: "api",
+    title: "Developer API",
+    description: "For Zapier, Make, Pabbly or your own code.",
+    icon: DeveloperApiIcon,
+    actionLabel: "View API key",
+  },
 ];
 
-function sourceAction(key: SourceKey, onAdd: (kind: IntegrationKind) => void, onApi: () => void) {
+function sourceAction(
+  key: SourceKey,
+  onAdd: (kind: IntegrationKind) => void,
+  onApi: () => void,
+) {
   if (key === "website_form" || key === "google_ads") return () => onAdd(key);
   if (key === "api") return onApi;
   return undefined;
 }
 
-function AddConnectionMenu({ onAdd, onApi }: { onAdd: (kind: IntegrationKind) => void; onApi: () => void }) {
+function AddConnectionMenu({
+  onAdd,
+  onApi,
+}: {
+  onAdd: (kind: IntegrationKind) => void;
+  onApi: () => void;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -342,24 +379,40 @@ function AddConnectionMenu({ onAdd, onApi }: { onAdd: (kind: IntegrationKind) =>
           <PlusIcon /> Add connection <ChevronDownIcon className="opacity-70" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-2rem))] p-1.5">
+      <DropdownMenuContent
+        align="end"
+        className="w-[min(20rem,calc(100vw-2rem))] p-1.5"
+      >
         {SOURCES.map((source) => {
           const action = sourceAction(source.key, onAdd, onApi);
           return (
             <Fragment key={source.key}>
               {source.key === "api" && <DropdownMenuSeparator />}
-              <DropdownMenuItem disabled={!action} onSelect={action} className="items-center gap-3 rounded-md p-2">
-                <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", BRAND_TONE)}>
+              <DropdownMenuItem
+                disabled={!action}
+                onSelect={action}
+                className="items-center gap-3 rounded-md p-2"
+              >
+                <span
+                  className={cn(
+                    "grid size-9 shrink-0 place-items-center rounded-lg",
+                    BRAND_TONE,
+                  )}
+                >
                   <source.icon className="size-5.5" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 font-medium">
                     {source.title}
                     {source.soon && (
-                      <span className="rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">Soon</span>
+                      <span className="rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
+                        Soon
+                      </span>
                     )}
                   </span>
-                  <span className="block truncate text-xs text-muted-foreground">{source.description}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {source.description}
+                  </span>
                 </span>
               </DropdownMenuItem>
             </Fragment>
@@ -370,23 +423,44 @@ function AddConnectionMenu({ onAdd, onApi }: { onAdd: (kind: IntegrationKind) =>
   );
 }
 
-function ConnectorCard({ source, onClick }: { source: Source; onClick?: () => void }) {
+function ConnectorCard({
+  source,
+  onClick,
+}: {
+  source: Source;
+  onClick?: () => void;
+}) {
   const disabled = !onClick;
   return (
     <div className="flex h-full flex-col rounded-xl border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
-        <KindIcon icon={source.icon} tone={BRAND_TONE} className={cn(disabled && "opacity-50")} />
+        <KindIcon
+          icon={source.icon}
+          tone={BRAND_TONE}
+          className={cn(disabled && "opacity-50")}
+        />
         {disabled && (
           <span className="rounded-full border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
             {source.actionLabel}
           </span>
         )}
       </div>
-      <h4 className={cn("mt-3 font-semibold", disabled && "text-muted-foreground")}>{source.title}</h4>
+      <h4
+        className={cn(
+          "mt-3 font-semibold",
+          disabled && "text-muted-foreground",
+        )}
+      >
+        {source.title}
+      </h4>
       <p className="mt-1 text-sm text-muted-foreground">{source.description}</p>
       {!disabled && (
         <div className="mt-auto pt-4">
-          <Button size="sm" variant={source.key === "api" ? "outline" : "default"} onClick={onClick}>
+          <Button
+            size="sm"
+            variant={source.key === "api" ? "outline" : "default"}
+            onClick={onClick}
+          >
             {source.key !== "api" && <PlusIcon />}
             {source.actionLabel}
             {source.key === "api" && <ArrowRightIcon />}
@@ -472,11 +546,18 @@ function IntegrationItem({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto min-w-44">
-              <DropdownMenuItem className="gap-2 px-2 py-1.5 whitespace-nowrap" onSelect={onEdit}>
+              <DropdownMenuItem
+                className="gap-2 px-2 py-1.5 whitespace-nowrap"
+                onSelect={onEdit}
+              >
                 <PencilIcon className="text-muted-foreground" /> Edit
               </DropdownMenuItem>
-              <DropdownMenuItem className="gap-2 px-2 py-1.5 whitespace-nowrap" onSelect={() => setConfirmRotate(true)}>
-                <RefreshCwIcon className="text-muted-foreground" /> Regenerate key
+              <DropdownMenuItem
+                className="gap-2 px-2 py-1.5 whitespace-nowrap"
+                onSelect={() => setConfirmRotate(true)}
+              >
+                <RefreshCwIcon className="text-muted-foreground" /> Regenerate
+                key
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -686,7 +767,13 @@ function IntegrationDialog({
 
           <SubmitButton
             pending={pending}
-            pendingText={row ? "Saving…" : kind === "website_form" ? "Creating form…" : "Creating webhook…"}
+            pendingText={
+              row
+                ? "Saving…"
+                : kind === "website_form"
+                  ? "Creating form…"
+                  : "Creating webhook…"
+            }
             className="sm:col-span-2"
           >
             {row

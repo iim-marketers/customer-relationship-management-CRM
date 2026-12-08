@@ -389,11 +389,13 @@ export function MembersSection({
             })}
           </TableBody>
         </Table>
-        <TablePagination
-          {...view.pagination}
-          sizes={[10, 25, 50]}
-          noun="members"
-        />
+        {members.length > 10 && (
+          <TablePagination
+            {...view.pagination}
+            sizes={[10, 25, 50]}
+            noun="members"
+          />
+        )}
       </div>
     </div>
   );
