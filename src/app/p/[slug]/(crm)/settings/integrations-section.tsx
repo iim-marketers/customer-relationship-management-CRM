@@ -950,7 +950,7 @@ function WebsiteFormSetup({
   row: IntegrationRow;
   origin: string;
 }) {
-  const [method, setMethod] = useState<Method>("embed");
+  const [method, setMethod] = useState<Method>("server");
   const link = `${origin}/f/${row.public_id}`;
   const endpoint = `${origin}/api/v1/forms/${row.public_id}`;
   const iframe = `<iframe
