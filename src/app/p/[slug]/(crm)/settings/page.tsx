@@ -11,7 +11,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/crm/page-header";
-import { Panel } from "@/components/crm/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getLookups, getProjectContext } from "@/lib/project";
 import type { IntegrationRow } from "@/lib/types";
@@ -29,14 +28,36 @@ type Props = {
 };
 
 const SECTIONS = [
-  { key: "users", title: "Users & roles", icon: UsersRoundIcon, blurb: "Create CRM logins and control Owner, Admin, Manager and Agent access." },
-  { key: "branches", title: "Branches", icon: BuildingIcon, blurb: "Manage branch name, code, city, address, phone and activation." },
-  { key: "stages", title: "Pipeline stages", icon: ListOrderedIcon, blurb: "The stages of your lead pipeline, their order and colour." },
-  { key: "sources", title: "Lead sources", icon: MegaphoneIcon, blurb: "Website, WhatsApp, Meta, Google Ads, IVR, walk-in and custom sources." },
-  { key: "services", title: "Services", icon: PackageIcon, blurb: "What you offer — used on leads, appointments and reports." },
-  { key: "api", title: "Integrations / API", icon: WebhookIcon, blurb: "Website forms, Google Ads lead forms and the developer API." },
-  { key: "profile", title: "Project profile", icon: SlidersHorizontalIcon, blurb: "Name, branding, timezone and what contacts are called." },
+  { key: "users", group: "Team", title: "Users & roles", icon: UsersRoundIcon },
+  { key: "branches", group: "Team", title: "Branches", icon: BuildingIcon },
+  {
+    key: "stages",
+    group: "Pipeline",
+    title: "Pipeline stages",
+    icon: ListOrderedIcon,
+  },
+  {
+    key: "sources",
+    group: "Pipeline",
+    title: "Lead sources",
+    icon: MegaphoneIcon,
+  },
+  { key: "services", group: "Pipeline", title: "Services", icon: PackageIcon },
+  {
+    key: "api",
+    group: "Project",
+    title: "Integrations / API",
+    icon: WebhookIcon,
+  },
+  {
+    key: "profile",
+    group: "Project",
+    title: "Project profile",
+    icon: SlidersHorizontalIcon,
+  },
 ] as const;
+
+const GROUPS = ["Team", "Pipeline", "Project"] as const;
 
 type SectionKey = (typeof SECTIONS)[number]["key"];
 
@@ -53,11 +74,17 @@ async function Settings({ params, searchParams }: Props) {
   const { tab } = await searchParams;
   const ctx = await getProjectContext(slug);
   const lookupsPromise = getLookups(slug);
-  const active: SectionKey = SECTIONS.some((s) => s.key === tab) ? (tab as SectionKey) : "users";
+  const active: SectionKey = SECTIONS.some((s) => s.key === tab)
+    ? (tab as SectionKey)
+    : "users";
 
   const [{ data: secret }, { data: integrationData }] = ctx.isAdmin
     ? await Promise.all([
-        ctx.supabase.from("project_secrets").select("api_key").eq("project_id", ctx.project.id).maybeSingle(),
+        ctx.supabase
+          .from("project_secrets")
+          .select("api_key")
+          .eq("project_id", ctx.project.id)
+          .maybeSingle(),
         ctx.supabase
           .from("lead_integrations")
           .select(
@@ -70,14 +97,14 @@ async function Settings({ params, searchParams }: Props) {
   const integrations = (integrationData ?? []) as IntegrationRow[];
   const lookups = await lookupsPromise;
 
-  const counts: Record<SectionKey, React.ReactNode> = {
+  const counts: Record<SectionKey, number | null> = {
     users: lookups.members.length,
     branches: lookups.branches.length,
     stages: lookups.stages.length,
     sources: lookups.sources.length,
     services: lookups.services.length,
-    api: ctx.isAdmin ? `${integrations.filter((i) => i.is_active).length} connected` : "—",
-    profile: ctx.project.contact_label,
+    api: ctx.isAdmin ? integrations.filter((i) => i.is_active).length : null,
+    profile: null,
   };
 
   const members: MemberRow[] = lookups.members.map((m) => ({
@@ -103,88 +130,147 @@ async function Settings({ params, searchParams }: Props) {
         }
       />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {SECTIONS.map((s) => (
-          <Link
-            key={s.key}
-            href={href(s.key)}
-            scroll={false}
-            className={cn(
-              "group rounded-lg border bg-card p-4 transition hover:border-primary/50",
-              s.key === active && "border-primary/70 ring-1 ring-primary/30",
-            )}
+      <div className="grid overflow-clip rounded-xl border bg-card shadow-xs lg:grid-cols-[15rem_1fr]">
+        <aside className="border-b bg-muted/40 lg:border-r lg:border-b-0">
+          <nav
+            aria-label="Settings sections"
+            className="flex gap-1 overflow-x-auto p-2 lg:sticky lg:top-12 lg:flex-col lg:gap-5 lg:overflow-visible lg:p-3"
           >
-            <span className="mb-3 grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
-              <s.icon className="size-4.5" />
-            </span>
-            <div className="font-semibold">{s.title}</div>
-            <div className="mt-1 truncate text-2xl font-bold tabular-nums">{counts[s.key]}</div>
-            <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{s.blurb}</p>
-          </Link>
-        ))}
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[15rem_1fr]">
-        <nav className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0" aria-label="Settings sections">
-          {SECTIONS.map((s) => (
-            <Link
-              key={s.key}
-              href={href(s.key)}
-              scroll={false}
-              aria-current={s.key === active ? "page" : undefined}
-              className={cn(
-                "shrink-0 rounded-xl border bg-card px-4 py-3 text-sm transition hover:border-primary/50",
-                s.key === active && "border-primary bg-primary/10",
-              )}
-            >
-              <div className="font-semibold">{s.title}</div>
-              <div className="text-xs text-muted-foreground">
-                {typeof counts[s.key] === "number" ? `${counts[s.key]} records` : counts[s.key]}
+            {GROUPS.map((group) => (
+              <div key={group} className="flex shrink-0 gap-1 lg:flex-col">
+                <div className="hidden px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase lg:block">
+                  {group}
+                </div>
+                {SECTIONS.filter((s) => s.group === group).map((s) => {
+                  const isActive = s.key === active;
+                  const count = counts[s.key];
+                  return (
+                    <Link
+                      key={s.key}
+                      href={href(s.key)}
+                      scroll={false}
+                      aria-current={isActive ? "page" : undefined}
+                      className={cn(
+                        "relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground",
+                        isActive &&
+                          "bg-background font-medium text-foreground shadow-xs ring-1 ring-border",
+                      )}
+                    >
+                      {isActive && (
+                        <span className="absolute inset-x-2.5 -bottom-px h-0.5 rounded-full bg-primary lg:inset-x-auto lg:inset-y-2 lg:left-0 lg:h-auto lg:w-0.5" />
+                      )}
+                      <s.icon
+                        className={cn(
+                          "size-4 shrink-0",
+                          isActive && "text-primary",
+                        )}
+                      />
+                      <span className="whitespace-nowrap lg:flex-1">
+                        {s.title}
+                      </span>
+                      {count !== null && (
+                        <span
+                          className={cn(
+                            "min-w-5 rounded-md px-1.5 text-center text-xs tabular-nums",
+                            isActive
+                              ? "bg-primary/10 text-primary"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
               </div>
-            </Link>
-          ))}
-        </nav>
+            ))}
+          </nav>
+        </aside>
 
-        <Panel title={section.title} icon={section.icon} className="min-w-0">
-          {active === "users" && (
-            <MembersSection
-              slug={slug}
-              members={members}
-              branches={lookups.branches}
-              multiBranch={lookups.multiBranch}
-              isAdmin={ctx.isAdmin}
-              viewerRole={ctx.role}
-              currentUserId={ctx.user.id}
-            />
-          )}
-          {active === "branches" && (
-            <MasterList slug={slug} table="branches" rows={lookups.branches as unknown as MasterRow[]} isAdmin={ctx.isAdmin} />
-          )}
-          {active === "stages" && (
-            <MasterList slug={slug} table="lead_stages" rows={lookups.stages as unknown as MasterRow[]} isAdmin={ctx.isAdmin} />
-          )}
-          {active === "sources" && (
-            <MasterList slug={slug} table="lead_sources" rows={lookups.sources as unknown as MasterRow[]} isAdmin={ctx.isAdmin} />
-          )}
-          {active === "services" && (
-            <MasterList slug={slug} table="services" rows={lookups.services as unknown as MasterRow[]} isAdmin={ctx.isAdmin} />
-          )}
-          {active === "api" && (
-            <IntegrationsSection
-              slug={slug}
-              isAdmin={ctx.isAdmin}
-              apiKey={secret?.api_key ?? null}
-              integrations={integrations}
-              lookups={{
-                services: lookups.services,
-                branches: lookups.branches,
-                multiBranch: lookups.multiBranch,
-                sources: lookups.sources.filter((s) => s.is_active).map((s) => s.name),
-              }}
-            />
-          )}
-          {active === "profile" && <ProfileSection project={ctx.project} isAdmin={ctx.isAdmin} isOwner={ctx.role === "owner"} />}
-        </Panel>
+        <section className="min-w-0">
+          <header className="flex items-center gap-3 border-b px-5 py-4">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+              <section.icon className="size-4.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                {section.group}
+              </div>
+              <h2 className="truncate text-base leading-tight font-semibold">
+                {section.title}
+              </h2>
+            </div>
+          </header>
+          <div className="p-5">
+            {active === "users" && (
+              <MembersSection
+                slug={slug}
+                members={members}
+                branches={lookups.branches}
+                multiBranch={lookups.multiBranch}
+                isAdmin={ctx.isAdmin}
+                viewerRole={ctx.role}
+                currentUserId={ctx.user.id}
+              />
+            )}
+            {active === "branches" && (
+              <MasterList
+                slug={slug}
+                table="branches"
+                rows={lookups.branches as unknown as MasterRow[]}
+                isAdmin={ctx.isAdmin}
+              />
+            )}
+            {active === "stages" && (
+              <MasterList
+                slug={slug}
+                table="lead_stages"
+                rows={lookups.stages as unknown as MasterRow[]}
+                isAdmin={ctx.isAdmin}
+              />
+            )}
+            {active === "sources" && (
+              <MasterList
+                slug={slug}
+                table="lead_sources"
+                rows={lookups.sources as unknown as MasterRow[]}
+                isAdmin={ctx.isAdmin}
+              />
+            )}
+            {active === "services" && (
+              <MasterList
+                slug={slug}
+                table="services"
+                rows={lookups.services as unknown as MasterRow[]}
+                isAdmin={ctx.isAdmin}
+              />
+            )}
+            {active === "api" && (
+              <IntegrationsSection
+                slug={slug}
+                isAdmin={ctx.isAdmin}
+                apiKey={secret?.api_key ?? null}
+                integrations={integrations}
+                lookups={{
+                  services: lookups.services,
+                  branches: lookups.branches,
+                  multiBranch: lookups.multiBranch,
+                  sources: lookups.sources
+                    .filter((s) => s.is_active)
+                    .map((s) => s.name),
+                }}
+              />
+            )}
+            {active === "profile" && (
+              <ProfileSection
+                project={ctx.project}
+                isAdmin={ctx.isAdmin}
+                isOwner={ctx.role === "owner"}
+              />
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );
@@ -194,12 +280,17 @@ function SettingsSkeleton() {
   return (
     <div className="space-y-4 pt-3">
       <Skeleton className="h-10 w-56" />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 7 }).map((_, i) => (
-          <Skeleton key={i} className="h-36 rounded-lg" />
-        ))}
+      <div className="grid overflow-hidden rounded-xl border bg-card lg:grid-cols-[15rem_1fr]">
+        <div className="flex gap-2 border-b bg-muted/40 p-3 lg:flex-col lg:border-r lg:border-b-0">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <Skeleton key={i} className="h-8 w-28 shrink-0 lg:w-full" />
+          ))}
+        </div>
+        <div className="space-y-4 p-5">
+          <Skeleton className="h-9 w-48" />
+          <Skeleton className="h-72 w-full" />
+        </div>
       </div>
-      <Skeleton className="h-80 rounded-lg" />
     </div>
   );
 }
