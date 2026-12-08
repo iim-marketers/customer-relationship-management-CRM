@@ -95,6 +95,8 @@ export function TablePagination({ page, size, total, noun = "results", sizes = P
     else start(() => router.push(href({ size: s, page: 1 })!, { scroll: false }));
   };
 
+  if (total <= Math.min(...sizes)) return null;
+
   return (
     <div
       ref={rootRef}

@@ -950,7 +950,7 @@ function WebsiteFormSetup({
   row: IntegrationRow;
   origin: string;
 }) {
-  const [method, setMethod] = useState<Method>("embed");
+  const [method, setMethod] = useState<Method>("server");
   const link = `${origin}/f/${row.public_id}`;
   const endpoint = `${origin}/api/v1/forms/${row.public_id}`;
   const iframe = `<iframe
@@ -1112,7 +1112,7 @@ function WebsiteFormSetup({
             <Hint tone="warning">
               The key skips spam limits and the allowed-websites check. Keep it
               on your server, never in browser code. If it leaks, use{" "}
-              <b>⋯ → Regenerate key</b>.
+              <b>Regenerate key</b>.
             </Hint>
           </>
         )}
