@@ -145,39 +145,37 @@ function ActivityMenuContent({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 gap-0 p-0">
-        <div className="border-b px-3 py-2 text-sm font-semibold">
+      <PopoverContent align="end" className="w-56 gap-0 p-0">
+        <div className="border-b px-3 py-2 text-xs font-semibold">
           Activities
         </div>
-        <div className="flex flex-col gap-0.5 p-1">
+        <div className="flex flex-col p-1">
           {rows.map((a) => (
             <Link
               key={a.label}
               href={a.href}
               onClick={() => setOpen(false)}
-              className="group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="group flex h-8 items-center gap-2 rounded-md px-2 text-xs outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
             >
-              <span
+              <ClockIcon
                 className={cn(
-                  "grid size-7 shrink-0 place-items-center rounded-full transition-colors",
+                  "size-3.5 shrink-0",
                   a.n === 0
-                    ? "bg-muted text-muted-foreground group-hover:bg-background group-focus-visible:bg-background"
+                    ? "text-muted-foreground"
                     : a.tone === "late"
-                      ? "bg-destructive/12 text-destructive"
-                      : "bg-warning/15 text-warning",
+                      ? "text-destructive"
+                      : "text-warning",
                 )}
-              >
-                <ClockIcon className="size-3.5" />
-              </span>
-              <span className="flex-1 text-xs text-foreground/80 group-hover:text-foreground group-focus-visible:text-foreground">
+              />
+              <span className="flex-1 truncate text-foreground/80 group-hover:text-foreground group-focus-visible:text-foreground">
                 {a.label}
               </span>
               <span
                 className={cn(
-                  "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums transition-colors",
+                  "grid h-4.5 min-w-4.5 place-items-center rounded-full px-1 text-[10px] font-semibold tabular-nums",
                   a.n > 0
                     ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-muted-foreground group-hover:bg-background group-focus-visible:bg-background",
+                    : "text-muted-foreground",
                 )}
               >
                 {a.n}
