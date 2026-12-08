@@ -1112,7 +1112,7 @@ function WebsiteFormSetup({
             <Hint tone="warning">
               The key skips spam limits and the allowed-websites check. Keep it
               on your server, never in browser code. If it leaks, use{" "}
-              <b>⋯ → Regenerate key</b>.
+              <b>Regenerate key</b>.
             </Hint>
           </>
         )}
