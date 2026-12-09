@@ -1,18 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useActionState, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signIn, type AuthState } from "@/app/(auth)/actions";
 import { FormAlert, PasswordInput, useFormError } from "@/components/auth-fields";
 import { SubmitButton } from "@/components/submit-button";
+import { guardAction } from "@/lib/guard-action";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export function LoginForm() {
   const params = useSearchParams();
-  const [state, action] = useActionState<AuthState, FormData>(
-    signIn,
+  const router = useRouter();
+  const [navigating, startNavigation] = useTransition();
+  const [state, action, signingIn] = useActionState<AuthState, FormData>(
+    guardAction(
+      async (prev, formData) => {
+        const result = await signIn(prev, formData);
+        const to = result?.redirectTo;
+        if (to) startNavigation(() => router.replace(to));
+        return result;
+      },
+      (_, error) => ({ error }),
+    ),
     undefined,
   );
   const [identifier, setIdentifier] = useState("");
@@ -59,7 +70,7 @@ export function LoginForm() {
         />
       </div>
       <FormAlert>{formError.error}</FormAlert>
-      <SubmitButton pendingText="Signing in…" className="h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20">
+      <SubmitButton pending={signingIn || navigating} pendingText={navigating ? "Opening your CRM…" : "Signing in…"} className="h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20">
         Sign in
       </SubmitButton>
     </form>

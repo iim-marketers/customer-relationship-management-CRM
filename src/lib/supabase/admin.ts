@@ -1,8 +1,9 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { fetchWithTimeout } from "./fetch";
 
 // Bypasses RLS: authorize the caller yourself before using it.
-export function createAdminClient() {
+export function createAdminClient({ timeoutMs }: { timeoutMs?: number } = {}) {
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!key) {
     throw new Error(
@@ -11,5 +12,6 @@ export function createAdminClient() {
   }
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: timeoutMs ? { fetch: fetchWithTimeout(timeoutMs) } : undefined,
   });
 }

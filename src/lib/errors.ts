@@ -36,7 +36,7 @@ const tableOf = (e: DbError) => e.message?.match(/(?:relation|table) "([^"]+)"/)
 
 export function isNetworkError(e: unknown) {
   const msg = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as DbError).message) : "";
-  return /fetch failed|failed to fetch|network ?error|networkerror|load failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|socket hang up/i.test(msg);
+  return /fetch failed|failed to fetch|network ?error|networkerror|load failed|aborted due to timeout|ECONNRESET|ETIMEDOUT|ENOTFOUND|socket hang up/i.test(msg);
 }
 
 export function dbError(error: DbError | null | undefined, context?: Record<string, string>): string {

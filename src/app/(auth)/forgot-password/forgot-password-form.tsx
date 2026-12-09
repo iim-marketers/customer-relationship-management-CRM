@@ -7,6 +7,7 @@ import { useFormStatus } from "react-dom";
 import { forgotPassword, type ForgotState } from "./actions";
 import { FieldError, FormAlert, MatchHint, PasswordInput, PasswordStrength, useFieldErrors, useFormError } from "@/components/auth-fields";
 import { SubmitButton } from "@/components/submit-button";
+import { guardAction } from "@/lib/guard-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,9 +16,13 @@ import { OTP_LENGTH, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth-rules";
 const RESEND_AFTER_SECONDS = 60;
 const primaryButton = "h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20";
 
+const guardedForgotPassword = guardAction<ForgotState>(forgotPassword, (prev, error) =>
+  prev.step === "done" ? prev : { ...prev, error },
+);
+
 export function ForgotPasswordForm() {
   const loginHref = "/login";
-  const [state, action] = useActionState<ForgotState, FormData>(forgotPassword, { step: "email" });
+  const [state, action] = useActionState<ForgotState, FormData>(guardedForgotPassword, { step: "email" });
 
   if (state.step === "done") {
     return (
