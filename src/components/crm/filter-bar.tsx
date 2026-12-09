@@ -44,7 +44,7 @@ function useFilters(filters: FilterDef[], keep: string[]) {
   return { router, pathname, params, pending, set, reset, facets };
 }
 
-function useLiveSearch() {
+export function useLiveSearch() {
   const { params, navigate } = useFilterParams();
   const [searching, setSearching] = useOptimistic(false);
   const inputRef = useRef<HTMLInputElement>(null);
