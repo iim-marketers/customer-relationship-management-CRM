@@ -33,14 +33,6 @@ import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_PATTERN } from "@/lib/auth-rules";
 import { INDUSTRIES } from "@/lib/industries";
 import { cn } from "@/lib/utils";
 
-function slugPreview(name: string) {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
-}
-
 function usernameFrom(name: string) {
   return name
     .toLowerCase()
@@ -115,20 +107,21 @@ export function SignupForm() {
       : undefined) ??
     (checked && !checked.available ? checked.error : undefined);
 
-  const slug = slugPreview(values.project_name);
-
   return (
     <form action={action} className="space-y-5">
       <fieldset className="space-y-3">
         <SectionLegend step={1} title="Your business" />
         <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="project_name" required>Project / business name</Label>
+            <Label htmlFor="project_name" required>
+              Project / business name
+            </Label>
             <Input
               {...bind("project_name")}
               onChange={(e) => {
                 set("project_name")(e.target.value);
-                if (!usernameEdited) set("username")(usernameFrom(e.target.value));
+                if (!usernameEdited)
+                  set("username")(usernameFrom(e.target.value));
               }}
               required
               minLength={2}
@@ -136,17 +129,10 @@ export function SignupForm() {
               placeholder="e.g. Adyant Ayurveda"
               className="h-10"
             />
-            {errors.error("project_name") ? (
+            {errors.error("project_name") && (
               <FieldError id="project_name-error">
                 {errors.error("project_name")}
               </FieldError>
-            ) : (
-              slug.length >= 2 && (
-                <p className="truncate text-xs text-muted-foreground">
-                  Lives at{" "}
-                  <span className="font-mono text-foreground">/p/{slug}</span>
-                </p>
-              )
             )}
           </div>
           <div className="space-y-1.5">
@@ -192,7 +178,9 @@ export function SignupForm() {
         <SectionLegend step={2} title="Your account" />
         <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="username" required>Username</Label>
+            <Label htmlFor="username" required>
+              Username
+            </Label>
             <div className="relative">
               <AtSignIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -241,13 +229,17 @@ export function SignupForm() {
                 id="username-hint"
                 className={cn(
                   "text-xs",
-                  usernameError ? "text-destructive" : "text-muted-foreground",
+                  usernameError
+                    ? "text-destructive"
+                    : checked?.available
+                      ? "text-success"
+                      : "text-muted-foreground",
                 )}
                 aria-live="polite"
               >
                 {usernameError ??
                   (checked?.available
-                    ? "Available"
+                    ? "This username is available."
                     : usernameValid
                       ? "Checking…"
                       : "3–30 letters, numbers, _ or -")}
@@ -256,7 +248,9 @@ export function SignupForm() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="full_name" required>Full name</Label>
+            <Label htmlFor="full_name" required>
+              Full name
+            </Label>
             <Input
               {...bind("full_name")}
               required
@@ -271,7 +265,9 @@ export function SignupForm() {
             </FieldError>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="email" required>Email</Label>
+            <Label htmlFor="email" required>
+              Email
+            </Label>
             <Input
               {...bind("email")}
               type="email"
@@ -284,7 +280,9 @@ export function SignupForm() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="password" required>Password</Label>
+            <Label htmlFor="password" required>
+              Password
+            </Label>
             <PasswordInput
               {...bind("password")}
               required
@@ -303,7 +301,9 @@ export function SignupForm() {
             )}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="confirm_password" required>Confirm password</Label>
+            <Label htmlFor="confirm_password" required>
+              Confirm password
+            </Label>
             <PasswordInput
               {...bind("confirm_password")}
               required
@@ -327,7 +327,10 @@ export function SignupForm() {
 
       <div className="space-y-3 pt-1">
         <FormAlert>{formError.error}</FormAlert>
-        <SubmitButton pendingText="Creating your CRM…" className="h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20">
+        <SubmitButton
+          pendingText="Creating your CRM…"
+          className="h-11 w-full bg-gradient-to-r from-primary/80 to-primary text-base font-semibold shadow-lg shadow-primary/20"
+        >
           Create my CRM
         </SubmitButton>
       </div>
