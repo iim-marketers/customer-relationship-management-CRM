@@ -19,6 +19,7 @@ import {
   useFormError,
 } from "@/components/auth-fields";
 import { SubmitButton } from "@/components/submit-button";
+import { guardAction } from "@/lib/guard-action";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -62,9 +63,11 @@ type Values = typeof EMPTY;
 
 type Availability = { for: string; available: boolean; error?: string };
 
+const guardedSignUp = guardAction<AuthState>(signUp, (_, error) => ({ error }));
+
 export function SignupForm() {
   const [state, action] = useActionState<AuthState, FormData>(
-    signUp,
+    guardedSignUp,
     undefined,
   );
   const [values, setValues] = useState<Values>(EMPTY);

@@ -1,12 +1,12 @@
 "use server";
 
-import { authError } from "@/lib/errors";
-import { redirect } from "next/navigation";
+import { authError, caughtError } from "@/lib/errors";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { contactLabelFor } from "@/lib/industries";
-import { enterApp } from "@/lib/enter-app";
+import { appPathFor } from "@/lib/enter-app";
 import {
   emailSchema,
   fieldErrorsFrom,
@@ -15,7 +15,9 @@ import {
   type FieldErrors,
 } from "@/lib/auth-rules";
 
-export type AuthState = { error?: string; fieldErrors?: FieldErrors } | undefined;
+export type AuthState = { error?: string; fieldErrors?: FieldErrors; redirectTo?: string } | undefined;
+
+const SIGN_IN_TIMEOUT_MS = 10_000;
 
 const signUpSchema = z
   .object({
@@ -102,9 +104,10 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
 async function emailFor(identifier: string): Promise<string | null> {
   if (identifier.includes("@")) return identifier;
   if (!process.env.SUPABASE_SECRET_KEY) return null;
-  const { data } = await createAdminClient()
+  const { data, error } = await createAdminClient({ timeoutMs: SIGN_IN_TIMEOUT_MS })
     .rpc("find_auth_user", { p_username: identifier })
     .maybeSingle<{ email: string }>();
+  if (error) throw error;
   return data?.email ?? null;
 }
 
@@ -113,21 +116,26 @@ export async function signIn(_: AuthState, formData: FormData): Promise<AuthStat
   const password = String(formData.get("password") ?? "");
   if (!identifier || !password) return { error: "Enter your email or username and your password" };
 
-  const email = await emailFor(identifier);
-  if (!email) return { error: "Incorrect username or password" };
+  try {
+    const email = await emailFor(identifier);
+    if (!email) return { error: "Incorrect username or password" };
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) {
-    return {
-      error:
-        error.message === "Invalid login credentials"
-          ? `Incorrect ${identifier.includes("@") ? "email" : "username"} or password`
-          : authError(error),
-    };
+    const supabase = await createClient({ timeoutMs: SIGN_IN_TIMEOUT_MS });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      return {
+        error:
+          error.message === "Invalid login credentials"
+            ? `Incorrect ${identifier.includes("@") ? "email" : "username"} or password`
+            : authError(error),
+      };
+    }
+
+    return { redirectTo: await appPathFor(supabase, data.user.id, safeNext(formData.get("next"))) };
+  } catch (e) {
+    unstable_rethrow(e);
+    return { error: caughtError(e) };
   }
-
-  return enterApp(supabase, data.user.id, safeNext(formData.get("next")));
 }
 
 export async function signOut() {

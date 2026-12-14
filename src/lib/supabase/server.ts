@@ -2,8 +2,9 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
+import { fetchWithTimeout } from "./fetch";
 
-export async function createClient() {
+export async function createClient({ timeoutMs }: { timeoutMs?: number } = {}) {
   const cookieStore = await cookies();
   // supabase-js reads Date.now() to check token expiry, which can't run during a prerender.
   await io();
@@ -12,6 +13,7 @@ export async function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      global: timeoutMs ? { fetch: fetchWithTimeout(timeoutMs) } : undefined,
       cookies: {
         getAll() {
           return cookieStore.getAll();
