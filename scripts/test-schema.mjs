@@ -13,7 +13,13 @@ await db.exec(`
   create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}');
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), 'anon') $$;
-  grant usage on schema public, auth to anon, authenticated, service_role;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner_id text);
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  grant usage on schema public, auth, storage to anon, authenticated, service_role;
+  grant all on storage.objects to authenticated;
 `);
 for (const f of readdirSync("supabase/migrations").sort()) {
   await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
@@ -62,7 +68,7 @@ r2.rows[0].r.repeat && r2.rows[0].r.id === r1.rows[0].r.id ? ok("repeat enquiry 
 try { await asUser(bob.id, `select capture_lead($1, 'Hacker', '1234567890')`, [pa]); fail("bob captured into alice's project"); } catch { ok("capture_lead rejects non-members"); }
 
 const leadId = r1.rows[0].r.id;
-await asUser(alice.id, `update leads set stage_id = (select id from lead_stages where project_id=$1 and name='Follow-up') where id=$2`, [pa, leadId]);
+await asUser(alice.id, `update leads set stage_id = (select id from lead_stages where project_id=$1 and name='Attempting Contact') where id=$2`, [pa, leadId]);
 const contactId = (await asUser(alice.id, `select convert_lead($1) as c`, [leadId])).rows[0].c;
 const acts = await asUser(alice.id, `select type, body from lead_activities where lead_id=$1 order by created_at`, [leadId]);
 acts.rows.filter(a => a.type === "stage_change").length === 2 ? ok("stage changes logged: " + acts.rows.map(a=>a.body).join(" | ")) : fail(JSON.stringify(acts.rows));
@@ -79,9 +85,9 @@ try { await asUser(alice.id, `update project_members set role='agent' where proj
 const sec = await asUser(bob.id, `select count(*)::int n from project_secrets where project_id=$1`, [pa]);
 sec.rows[0].n === 0 ? ok("secrets hidden from outsiders") : fail("secret leak");
 
-const np = (await asUser(alice.id, `select (create_project('Second Clinic')).slug as s`)).rows[0].s;
-np === "second-clinic" ? ok("create_project rpc") : fail(np);
-await asUser(alice.id, `delete from projects where slug='second-clinic'`);
+const { rows: [frank] } = await db.query(`insert into auth.users (email, raw_user_meta_data) values ('frank@z.com', '{"full_name":"Frank","project_name":"Second Clinic"}') returning id`);
+(await db.query(`select count(*)::int n from projects where slug='second-clinic'`)).rows[0].n === 1 ? ok("signup creates a second project") : fail("second project missing");
+await asUser(frank.id, `delete from projects where slug='second-clinic'`);
 (await db.query(`select count(*)::int n from projects where slug='second-clinic'`)).rows[0].n === 0 ? ok("owner can delete project (cascade passes owner guard)") : fail("delete failed");
 await db.query(`delete from auth.users where id=$1`, [bob.id]);
 ok("deleting a user cascades cleanly");
