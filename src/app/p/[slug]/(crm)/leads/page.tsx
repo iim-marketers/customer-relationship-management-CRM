@@ -148,7 +148,7 @@ async function Leads({ params, searchParams }: Props) {
     countOf({ due: "overdue" }),
     countOf({ due: "today" }),
     countOf({ due: "none" }),
-    countOf({ assigned: "none" }),
+    ctx.isAgent ? 0 : countOf({ assigned: "none" }),
   ]);
 
   const { page, size, from, to } = pageWindow(sp, LEADS_PAGE_SIZE);
@@ -206,15 +206,19 @@ async function Leads({ params, searchParams }: Props) {
           },
         ]
       : []),
-    {
-      key: "assigned",
-      label: "Assigned to",
-      allLabel: "Everyone",
-      options: [
-        { value: "none", label: "Unassigned" },
-        ...cl.members.map((m) => ({ value: m.id, label: m.name })),
-      ],
-    },
+    ...(ctx.isAgent
+      ? []
+      : [
+          {
+            key: "assigned",
+            label: "Assigned to",
+            allLabel: "Everyone",
+            options: [
+              { value: "none", label: "Unassigned" },
+              ...cl.members.map((m) => ({ value: m.id, label: m.name })),
+            ],
+          },
+        ]),
     {
       key: "source",
       label: "Source",
@@ -268,14 +272,18 @@ async function Leads({ params, searchParams }: Props) {
     { ...DUE_OPTIONS[0], param: "due", n: overdue },
     { ...DUE_OPTIONS[1], param: "due", n: dueToday },
     { ...DUE_OPTIONS[2], param: "due", n: noFollowUp },
-    {
-      value: "none",
-      label: "Unassigned",
-      icon: UserRoundXIcon,
-      tone: "text-muted-foreground",
-      param: "assigned",
-      n: unassigned,
-    },
+    ...(ctx.isAgent
+      ? []
+      : [
+          {
+            value: "none",
+            label: "Unassigned",
+            icon: UserRoundXIcon,
+            tone: "text-muted-foreground",
+            param: "assigned",
+            n: unassigned,
+          },
+        ]),
   ];
 
   return (

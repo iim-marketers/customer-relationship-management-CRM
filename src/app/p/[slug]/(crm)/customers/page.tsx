@@ -140,15 +140,19 @@ async function Contacts({
           },
         ]
       : []),
-    {
-      key: "assigned",
-      label: "Assigned to",
-      allLabel: "Everyone",
-      options: lookups.members.map((m) => ({
-        value: m.user_id,
-        label: m.profile?.full_name || m.profile?.email || "Unknown",
-      })),
-    },
+    ...(ctx.isAgent
+      ? []
+      : [
+          {
+            key: "assigned",
+            label: "Assigned to",
+            allLabel: "Everyone",
+            options: lookups.members.map((m) => ({
+              value: m.user_id,
+              label: m.profile?.full_name || m.profile?.email || "Unknown",
+            })),
+          },
+        ]),
     {
       key: "service",
       label: "Service",

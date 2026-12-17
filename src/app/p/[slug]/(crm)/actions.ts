@@ -39,6 +39,13 @@ async function logActivity(ctx: Ctx, leadId: string, type: string, body: string)
   });
 }
 
+const REPEAT_ON_OTHERS_LEAD = "This phone number is already on a lead that isn't assigned to you, so it was logged as a repeat enquiry on that lead.";
+
+async function canSeeLead(ctx: Ctx, leadId: string) {
+  const { data } = await ctx.supabase.from("leads").select("id").eq("id", leadId).maybeSingle();
+  return Boolean(data);
+}
+
 async function moveLeadToStageLike(ctx: Ctx, leadId: string, pattern: string) {
   const { stages } = await getLookups(ctx.project.slug);
   const target = stages.find((s) => s.kind === "open" && s.name.toLowerCase().includes(pattern));
@@ -65,13 +72,16 @@ export async function createLead(slug: string, formData: FormData) {
       p_source: sources.find((s) => s.id === sourceId)?.name ?? null,
       p_service: services.find((s) => s.id === serviceId)?.name ?? null,
       p_branch_id: idOrNull(formData.get("branch_id")),
-      p_assigned_to: idOrNull(formData.get("assigned_to")),
+      p_assigned_to: ctx.isAgent ? ctx.user.id : idOrNull(formData.get("assigned_to")),
       p_notes: str(formData.get("notes")),
       p_stage_id: idOrNull(formData.get("stage_id")),
       p_follow_up_at: wallToIso(formData.get("follow_up_at"), ctx.tz),
     });
     if (error) return { ok: false, error: dbError(error) };
     const result = data as { id: string; repeat: boolean };
+    if (result.repeat && ctx.isAgent && !(await canSeeLead(ctx, result.id))) {
+      return { ok: true, message: REPEAT_ON_OTHERS_LEAD };
+    }
     return {
       ok: true,
       data: result,
@@ -190,7 +200,7 @@ export async function updateLead(slug: string, leadId: string, formData: FormDat
         source_id: idOrNull(formData.get("source_id")),
         service_id: idOrNull(formData.get("service_id")),
         branch_id: idOrNull(formData.get("branch_id")),
-        assigned_to: idOrNull(formData.get("assigned_to")),
+        assigned_to: ctx.isAgent ? undefined : idOrNull(formData.get("assigned_to")),
         notes: str(formData.get("notes")),
         follow_up_at: wallToIso(formData.get("follow_up_at"), ctx.tz),
       })
@@ -535,6 +545,7 @@ export async function createCallLog(slug: string, formData: FormData) {
       recording_path: recordingPath,
       remarks,
       called_at: wallToIso(formData.get("called_at"), ctx.tz) ?? new Date().toISOString(),
+      created_by: ctx.user.id,
     }).select("id").single();
     if (error) return { ok: false, error: dbError(error) };
     if (lead) {
@@ -575,6 +586,9 @@ export async function createLeadFromCall(slug: string, callId: string) {
     });
     if (e2) return { ok: false, error: dbError(e2) };
     const lead = data as { id: string; repeat: boolean };
+    if (lead.repeat && ctx.isAgent && !(await canSeeLead(ctx, lead.id))) {
+      return { ok: true, message: REPEAT_ON_OTHERS_LEAD };
+    }
     await ctx.supabase.from("call_logs").update({ lead_id: lead.id }).eq("id", callId);
     if (call.phone_key && call.phone_key.length >= 7) {
       await ctx.supabase
@@ -604,7 +618,7 @@ export async function deleteCallLog(slug: string, callId: string) {
   });
 }
 
-function contactFields(formData: FormData) {
+function contactFields(ctx: Ctx, formData: FormData) {
   return {
     name: str(formData.get("name")),
     phone: str(formData.get("phone")),
@@ -612,7 +626,7 @@ function contactFields(formData: FormData) {
     branch_id: idOrNull(formData.get("branch_id")),
     service_id: idOrNull(formData.get("service_id")),
     source_id: idOrNull(formData.get("source_id")),
-    assigned_to: idOrNull(formData.get("assigned_to")),
+    assigned_to: ctx.isAgent ? ctx.user.id : idOrNull(formData.get("assigned_to")),
     notes: str(formData.get("notes")),
   };
 }
@@ -620,7 +634,7 @@ function contactFields(formData: FormData) {
 export async function createContact(slug: string, formData: FormData) {
   return run<{ id: string }>(async () => {
     const ctx = await authorizeProject(slug);
-    const fields = contactFields(formData);
+    const fields = contactFields(ctx, formData);
     if (!fields.name) return { ok: false, error: "Name is required" };
     const { data, error } = await ctx.supabase
       .from("contacts")
@@ -635,7 +649,8 @@ export async function createContact(slug: string, formData: FormData) {
 export async function updateContact(slug: string, contactId: string, formData: FormData) {
   return run(async () => {
     const ctx = await authorizeProject(slug);
-    const fields = contactFields(formData);
+    const { assigned_to, ...rest } = contactFields(ctx, formData);
+    const fields = ctx.isAgent ? rest : { ...rest, assigned_to };
     if (!fields.name) return { ok: false, error: "Name is required" };
     const { error } = await ctx.supabase.from("contacts").update(fields).eq("id", contactId).eq("project_id", ctx.project.id);
     if (error) return { ok: false, error: dbError(error) };
