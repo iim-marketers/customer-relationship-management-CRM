@@ -262,6 +262,7 @@ async function Leads({ params, searchParams }: Props) {
       searchParams={sp}
       sort={{ key: sort.key, dir: sort.dir }}
       canDelete={ctx.canDelete}
+      canAssign={!ctx.isAgent}
       nowIso={clock.nowIso}
       todayEndIso={clock.todayEndIso}
     />

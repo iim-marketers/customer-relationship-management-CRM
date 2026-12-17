@@ -75,7 +75,7 @@ acts.rows.filter(a => a.type === "stage_change").length === 2 ? ok("stage change
 contactId ? ok("lead converted to contact") : fail("convert failed");
 
 const ds = (await asUser(alice.id, `select dashboard_stats($1) as s`, [pa])).rows[0].s;
-ds.total_leads === 1 && ds.converted === 1 && ds.stages.length === 7 ? ok("dashboard_stats") : fail(JSON.stringify(ds));
+ds.total_leads === 1 && ds.converted === 1 && ds.stages.length === 8 ? ok("dashboard_stats") : fail(JSON.stringify(ds));
 const rs = (await asUser(alice.id, `select report_stats($1) as s`, [pa])).rows[0].s;
 rs.sources.length >= 1 && rs.daily.length === 1 ? ok("report_stats") : fail(JSON.stringify(rs));
 const leak = (await asUser(bob.id, `select dashboard_stats($1) as s`, [pa])).rows[0].s;

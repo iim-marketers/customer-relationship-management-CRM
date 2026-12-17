@@ -217,6 +217,50 @@ export async function updateLead(slug: string, leadId: string, formData: FormDat
   });
 }
 
+const assignLeadsSchema = z.object({
+  leadIds: z.array(z.guid()).min(1).max(100),
+  memberId: z.guid().nullable(),
+});
+
+export async function assignLeads(slug: string, leadIds: string[], memberId: string | null) {
+  return run<{ count: number }>(async () => {
+    const ctx = await authorizeProject(slug, { manager: true });
+    const parsed = assignLeadsSchema.safeParse({ leadIds: [...new Set(leadIds)], memberId });
+    if (!parsed.success) return { ok: false, error: "Select between 1 and 100 leads to assign." };
+
+    const { members } = await getLookups(slug);
+    const member = memberId ? members.find((m) => m.user_id === memberId && m.is_active) : null;
+    if (memberId && !member) return { ok: false, error: "That team member is no longer active in this project." };
+    const name = member ? member.profile?.full_name || member.profile?.email || "Unknown" : null;
+
+    const { data: changed, error } = await ctx.supabase
+      .from("leads")
+      .update({ assigned_to: memberId })
+      .eq("project_id", ctx.project.id)
+      .in("id", parsed.data.leadIds)
+      .or(memberId ? `assigned_to.is.null,assigned_to.neq.${memberId}` : "assigned_to.not.is.null")
+      .select("id");
+    if (error) return { ok: false, error: dbError(error) };
+
+    if (changed.length) {
+      await ctx.supabase.from("lead_activities").insert(
+        changed.map(({ id }) => ({
+          project_id: ctx.project.id,
+          lead_id: id,
+          type: "system",
+          body: name ? `Assigned to ${name}` : "Unassigned",
+          created_by: ctx.user.id,
+        })),
+      );
+    }
+
+    const n = changed.length;
+    const noun = n === 1 ? "lead" : "leads";
+    const message = n === 0 ? "No changes — already assigned that way" : name ? `${n} ${noun} assigned to ${name}` : `${n} ${noun} unassigned`;
+    return { ok: true, data: { count: n }, message };
+  });
+}
+
 const ACTIVE_APPOINTMENT: AppointmentStatus[] = ["scheduled", "confirmed", "rescheduled"];
 
 export async function getUpcomingAppointment(slug: string, leadId: string): Promise<string | null> {

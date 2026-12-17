@@ -6,11 +6,16 @@ import { TableCell, TableRow } from "@/components/ui/table";
 
 const NAME_WIDTHS = ["w-24", "w-32", "w-28", "w-20", "w-36", "w-24", "w-28", "w-32"];
 
-export function SkeletonRows() {
+export function SkeletonRows({ selectable = false }: { selectable?: boolean }) {
   const [ref, count, height] = useFitCount<HTMLTableRowElement>("viewport");
   return Array.from({ length: count }).map((_, i) => (
     <TableRow key={i} ref={i === 0 ? ref : undefined} aria-hidden className="hover:bg-transparent" style={{ height }}>
-      <TableCell className="py-2.5 pl-4">
+      {selectable && (
+        <TableCell className="w-10 pr-0 pl-4">
+          <Skeleton className="size-4 rounded-[4px]" />
+        </TableCell>
+      )}
+      <TableCell className={selectable ? "py-2.5 pl-3" : "py-2.5 pl-4"}>
         <Skeleton className={`h-3.5 ${NAME_WIDTHS[i % NAME_WIDTHS.length]}`} />
         <Skeleton className="mt-1.5 h-3 w-20" />
       </TableCell>
