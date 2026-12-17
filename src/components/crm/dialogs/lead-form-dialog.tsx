@@ -128,16 +128,25 @@ export function LeadFormDialog({
             lookups={lookups}
             value={lead ? lead.branch_id : lookups.soleBranchId}
           />
-          <SelectField
-            label="Assigned to"
-            name="assigned_to"
-            noneLabel="Unassigned"
-            options={lookups.members.map((m) => ({
-              value: m.id,
-              label: m.name,
-            }))}
-            defaultValue={lead?.assigned_to}
-          />
+          {lookups.agentId ? (
+            <TextField
+              label="Assigned to"
+              name="assigned_to_display"
+              disabled
+              value={lookups.members.find((m) => m.id === lookups.agentId)?.name ?? "You"}
+            />
+          ) : (
+            <SelectField
+              label="Assigned to"
+              name="assigned_to"
+              noneLabel="Unassigned"
+              options={lookups.members.map((m) => ({
+                value: m.id,
+                label: m.name,
+              }))}
+              defaultValue={lead?.assigned_to}
+            />
+          )}
           <Field label="Follow-up">
             <DateTimePicker
               name="follow_up_at"

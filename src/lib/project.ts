@@ -47,6 +47,7 @@ export const getProjectContext = cache(async (slug: string) => {
     profile: member.profile,
     isAdmin: role === "owner" || role === "admin",
     canDelete: role !== "agent",
+    isAgent: role === "agent",
     tz: project.timezone,
     base: `/p/${project.slug}`,
   };
@@ -55,7 +56,7 @@ export const getProjectContext = cache(async (slug: string) => {
 export type ProjectContext = Awaited<ReturnType<typeof getProjectContext>>;
 
 export const getLookups = cache(async (slug: string) => {
-  const { supabase, project } = await getProjectContext(slug);
+  const { supabase, project, user, isAgent } = await getProjectContext(slug);
   const [stages, sources, services, branches, members] = await Promise.all([
     supabase.from("lead_stages").select("id, name, color, position, kind").eq("project_id", project.id).order("position"),
     supabase.from("lead_sources").select("id, name, is_active").eq("project_id", project.id).order("name"),
@@ -77,6 +78,7 @@ export const getLookups = cache(async (slug: string) => {
     multiBranch: (branches.data ?? []).length > 1,
     soleBranchId: branches.data?.length === 1 ? (branches.data[0].id as string) : null,
     members: memberList,
+    agentId: isAgent ? user.id : null,
     memberName: (id: string | null | undefined) => {
       if (!id) return "Unassigned";
       const m = memberList.find((x) => x.user_id === id);
@@ -95,6 +97,7 @@ export function clientLookups(l: Lookups) {
     branches: l.branches,
     multiBranch: l.multiBranch,
     soleBranchId: l.soleBranchId,
+    agentId: l.agentId,
     members: l.members
       .filter((m) => m.is_active)
       .map((m) => ({ id: m.user_id, name: m.profile?.full_name || m.profile?.email || "Unknown", email: m.profile?.email ?? null, role: m.role })),

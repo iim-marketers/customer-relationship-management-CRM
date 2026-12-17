@@ -98,15 +98,19 @@ async function Reports({
           },
         ]
       : []),
-    {
-      key: "assigned",
-      label: "Team member",
-      allLabel: "Everyone",
-      options: lookups.members.map((m) => ({
-        value: m.user_id,
-        label: m.profile?.full_name || m.profile?.email || "Unknown",
-      })),
-    },
+    ...(ctx.isAgent
+      ? []
+      : [
+          {
+            key: "assigned",
+            label: "Team member",
+            allLabel: "Everyone",
+            options: lookups.members.map((m) => ({
+              value: m.user_id,
+              label: m.profile?.full_name || m.profile?.email || "Unknown",
+            })),
+          },
+        ]),
     {
       key: "source",
       label: "Source",

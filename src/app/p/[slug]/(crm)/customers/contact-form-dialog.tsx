@@ -99,17 +99,27 @@ export function ContactFormDialog({
             options={toOptions(lookups.sources, contact?.source_id)}
             defaultValue={contact?.source_id}
           />
-          <SelectField
-            label="Assigned to"
-            name="assigned_to"
-            noneLabel="Unassigned"
-            options={lookups.members.map((m) => ({
-              value: m.id,
-              label: m.name,
-            }))}
-            defaultValue={contact?.assigned_to}
-            className={lookups.multiBranch ? "sm:col-span-2" : undefined}
-          />
+          {lookups.agentId ? (
+            <TextField
+              label="Assigned to"
+              name="assigned_to_display"
+              disabled
+              value={lookups.members.find((m) => m.id === lookups.agentId)?.name ?? "You"}
+              className={lookups.multiBranch ? "sm:col-span-2" : undefined}
+            />
+          ) : (
+            <SelectField
+              label="Assigned to"
+              name="assigned_to"
+              noneLabel="Unassigned"
+              options={lookups.members.map((m) => ({
+                value: m.id,
+                label: m.name,
+              }))}
+              defaultValue={contact?.assigned_to}
+              className={lookups.multiBranch ? "sm:col-span-2" : undefined}
+            />
+          )}
           <TextAreaField
             label="Notes"
             name="notes"

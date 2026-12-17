@@ -355,8 +355,17 @@ async function LeadDetail({ params }: Props) {
               .filter((_, i) => viewable(i))
               .map((s) => {
                 const isCurrent = s.id === lead.stage_id;
-                const stageVisits = visits
-                  .filter((v) => v.stageId === s.id)
+                const allVisits = visits.filter((v) => v.stageId === s.id);
+                const stageVisits = allVisits
+                  .map((v) => ({
+                    ...v,
+                    items: messages.filter(
+                      (m) => m.at >= v.from && m.at <= (v.to ?? nowIso),
+                    ),
+                  }))
+                  .filter((v) =>
+                    v.items.some((m) => m.type === "note" || m.type === "enquiry"),
+                  )
                   .reverse();
                 return (
                   <TabsContent key={s.id} value={s.id} className="p-5">
@@ -376,42 +385,29 @@ async function LeadDetail({ params }: Props) {
                         />
                       </div>
                     )}
-                    {stageVisits.length === 0 ? (
+                    {allVisits.length === 0 ? (
                       <p className="py-16 text-center text-sm text-muted-foreground">
                         This lead skipped the {s.name} stage.
                       </p>
+                    ) : stageVisits.length === 0 ? (
+                      <p className="py-16 text-center text-sm text-muted-foreground">
+                        No notes or enquiries in this stage yet.
+                      </p>
                     ) : (
                       <div className="space-y-8">
-                        {stageVisits.map((v) => {
-                          const items = messages.filter(
-                            (m) => m.at >= v.from && m.at <= (v.to ?? nowIso),
-                          );
-                          return (
-                            <section key={v.from}>
-                              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 border-b pb-2">
-                                <h3 className="text-sm font-medium">
-                                  {fmt.dateTime(v.from, tz)} –{" "}
-                                  {v.to ? fmt.dateTime(v.to, tz) : "now"}
-                                </h3>
-                                <span className="text-xs text-muted-foreground">
-                                  {v.to ? "Spent " : "In stage for "}
-                                  {span(v.from, v.to ?? nowIso)}
-                                </span>
-                              </div>
-                              {items.length === 0 ? (
-                                <p className="py-4 text-sm text-muted-foreground">
-                                  Nothing was logged during this time.
-                                </p>
-                              ) : (
-                                <ol className="space-y-3">
-                                  {items.map((m) => (
-                                    <ActivityItem key={m.id} m={m} tz={tz} />
-                                  ))}
-                                </ol>
-                              )}
-                            </section>
-                          );
-                        })}
+                        {stageVisits.map((v) => (
+                          <section key={v.from}>
+                            <h3 className="mb-3 border-b pb-2 text-sm font-medium">
+                              {fmt.dateTime(v.from, tz)} –{" "}
+                              {v.to ? fmt.dateTime(v.to, tz) : "now"}
+                            </h3>
+                            <ol className="space-y-3">
+                              {v.items.map((m) => (
+                                <ActivityItem key={m.id} m={m} tz={tz} />
+                              ))}
+                            </ol>
+                          </section>
+                        ))}
                       </div>
                     )}
                   </TabsContent>
@@ -643,18 +639,6 @@ type Message = {
   type: Activity["type"];
 };
 type Visit = { stageId: string; from: string; to: string | null };
-
-function span(from: string, to: string) {
-  const mins = Math.max(
-    0,
-    Math.round((Date.parse(to) - Date.parse(from)) / 60_000),
-  );
-  if (mins < 60) return `${mins} min`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ${mins % 60}m`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ${hours % 24}h`;
-}
 
 function ActivityItem({ m, tz }: { m: Message; tz: string }) {
   const time = (
