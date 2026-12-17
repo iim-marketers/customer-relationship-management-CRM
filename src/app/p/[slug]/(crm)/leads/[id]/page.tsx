@@ -363,9 +363,7 @@ async function LeadDetail({ params }: Props) {
                       (m) => m.at >= v.from && m.at <= (v.to ?? nowIso),
                     ),
                   }))
-                  .filter((v) =>
-                    v.items.some((m) => m.type === "note" || m.type === "enquiry"),
-                  )
+                  .filter((v) => v.items.some((m) => SHOWN_TYPES.has(m.type)))
                   .reverse();
                 return (
                   <TabsContent key={s.id} value={s.id} className="p-5">
@@ -391,7 +389,7 @@ async function LeadDetail({ params }: Props) {
                       </p>
                     ) : stageVisits.length === 0 ? (
                       <p className="py-16 text-center text-sm text-muted-foreground">
-                        No notes or enquiries in this stage yet.
+                        No notes, enquiries, calls or appointments in this stage yet.
                       </p>
                     ) : (
                       <div className="space-y-8">
@@ -630,6 +628,7 @@ async function LeadDetail({ params }: Props) {
 }
 
 const MOVE = /^Moved from (.+) to (.+)$/;
+const SHOWN_TYPES = new Set<Activity["type"]>(["note", "enquiry", "call", "appointment"]);
 
 type Message = {
   id: string;
