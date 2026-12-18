@@ -54,6 +54,7 @@ export function SelectField({
   placeholder = "Select…",
   className,
   required,
+  onValueChange,
 }: {
   label: string;
   name: string;
@@ -63,10 +64,16 @@ export function SelectField({
   placeholder?: string;
   className?: string;
   required?: boolean;
+  onValueChange?: (value: string) => void;
 }) {
   return (
     <Field label={label} required={required} className={className}>
-      <Select name={name} defaultValue={defaultValue ?? (noneLabel ? "none" : undefined)} required={required}>
+      <Select
+        name={name}
+        defaultValue={defaultValue ?? (noneLabel ? "none" : undefined)}
+        required={required}
+        onValueChange={onValueChange}
+      >
         <SelectTrigger className="w-full">
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>

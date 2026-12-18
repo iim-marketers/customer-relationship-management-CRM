@@ -35,7 +35,7 @@ import { clientLookups, getLookups, getProjectContext } from "@/lib/project";
 import { recordingLinks } from "@/lib/recordings";
 import type { Activity, Appointment, CallLog, Lead, Task } from "@/lib/types";
 import { cn, initials } from "@/lib/utils";
-import { LeadStageMenu } from "../lead-stage-menu";
+import { LeadCallLogProvider, LeadStageMenu } from "../lead-stage-menu";
 import {
   ContactLink,
   ConvertButton,
@@ -420,12 +420,14 @@ async function LeadDetail({ params }: Props) {
               <div className="contents">
                 <dt className="text-muted-foreground">Status</dt>
                 <dd className="min-w-0">
-                  <LeadStageMenu
-                    slug={slug}
-                    tz={tz}
-                    lead={lead}
-                    stages={lookups.stages}
-                  />
+                  <LeadCallLogProvider slug={slug} tz={tz} lookups={cl}>
+                    <LeadStageMenu
+                      slug={slug}
+                      tz={tz}
+                      lead={lead}
+                      stages={lookups.stages}
+                    />
+                  </LeadCallLogProvider>
                 </dd>
               </div>
               {fields.map(([k, v]) => (

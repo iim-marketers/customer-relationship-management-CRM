@@ -8,7 +8,7 @@ import { caughtError, dbError } from "@/lib/errors";
 import { IMPORT_BATCH_SIZE, type ImportLeadRow, type ImportLeadsResult, phoneKey } from "@/lib/lead-import";
 import { authorizeProject, getLookups } from "@/lib/project";
 import { RECORDINGS_BUCKET } from "@/lib/recordings";
-import type { ActionResult, AppointmentStatus, CallDirection, CallStatus } from "@/lib/types";
+import type { ActionResult, AppointmentStatus } from "@/lib/types";
 import { idOrNull, str } from "@/lib/utils";
 
 type Ctx = Awaited<ReturnType<typeof authorizeProject>>;
@@ -565,21 +565,31 @@ export async function createCallLog(slug: string, formData: FormData) {
 
     const minutes = Number(formData.get("minutes")) || 0;
     const seconds = Number(formData.get("seconds")) || 0;
-    const status = (str(formData.get("status")) ?? "answered") as CallStatus;
+    const direction = str(formData.get("direction"));
+    if (direction !== "incoming" && direction !== "outgoing") return { ok: false, error: "Pick the call type" };
+    const status = str(formData.get("status"));
+    if (status !== "answered" && status !== "missed" && status !== "busy" && status !== "failed") {
+      return { ok: false, error: "Pick the call status" };
+    }
     const remarks = str(formData.get("remarks"))?.slice(0, 2000) ?? null;
-    const recordingPath = str(formData.get("recording_path"));
+    const answered = status === "answered";
+    const recordingPath = answered ? str(formData.get("recording_path")) : null;
     if (recordingPath && !new RegExp(`^${ctx.project.id}/[\\w-]+\\.[a-z0-9]{1,5}$`).test(recordingPath)) {
       return { ok: false, error: "Invalid recording file" };
     }
-    const recordingUrl = str(formData.get("recording_url"));
+    const recordingUrl = answered ? str(formData.get("recording_url")) : null;
     if (recordingUrl && !/^https?:\/\//i.test(recordingUrl)) return { ok: false, error: "Recording link must start with http:// or https://" };
+    const nextFollowUp = wallToIso(formData.get("next_follow_up_at"), ctx.tz);
+    const taskTitle = nextFollowUp ? str(formData.get("task_title"))?.slice(0, 200) : null;
+    if (nextFollowUp && !taskTitle) return { ok: false, error: "Add a task for the follow-up" };
+    const contactName = str(formData.get("contact_name")) ?? contact?.name ?? lead?.name ?? null;
     const { data: created, error } = await ctx.supabase.from("call_logs").insert({
       project_id: ctx.project.id,
       phone,
-      contact_name: str(formData.get("contact_name")) ?? contact?.name ?? lead?.name ?? null,
+      contact_name: contactName,
       lead_id: lead?.id ?? null,
       contact_id: contact?.id ?? null,
-      direction: (str(formData.get("direction")) ?? "incoming") as CallDirection,
+      direction,
       status,
       agent_status: str(formData.get("agent_status")),
       handled_by: str(formData.get("handled_by")),
@@ -595,16 +605,28 @@ export async function createCallLog(slug: string, formData: FormData) {
     if (lead) {
       const label = `${status === "answered" ? "Call" : `Call (${status})`} logged`;
       await logActivity(ctx, lead.id, "call", remarks ? `${label}: ${remarks}` : label);
-      const nextFollowUp = wallToIso(formData.get("next_follow_up_at"), ctx.tz);
       if (nextFollowUp) {
         await ctx.supabase.from("leads").update({ follow_up_at: nextFollowUp }).eq("id", lead.id);
-      } else if (status === "answered") {
+      } else if (answered) {
         await ctx.supabase
           .from("leads")
           .update({ follow_up_at: null })
           .eq("id", lead.id)
           .lte("follow_up_at", new Date().toISOString());
       }
+    }
+    if (taskTitle && nextFollowUp) {
+      const { error: taskError } = await ctx.supabase.from("tasks").insert({
+        project_id: ctx.project.id,
+        title: taskTitle,
+        notes: lead ? null : `Follow-up on call with ${contactName ? `${contactName} (${phone})` : phone}`,
+        due_at: nextFollowUp,
+        lead_id: lead?.id ?? null,
+        assigned_to: ctx.user.id,
+        created_by: ctx.user.id,
+      });
+      if (taskError) return { ok: true, data: { id: created.id }, message: "Call logged, but the task couldn't be added" };
+      return { ok: true, data: { id: created.id }, message: "Call logged and task added" };
     }
     return { ok: true, data: { id: created.id }, message: "Call logged" };
   });
