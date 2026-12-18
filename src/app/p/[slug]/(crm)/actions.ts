@@ -446,6 +446,48 @@ export async function logRepeatEnquiry(slug: string, leadId: string, body: strin
   });
 }
 
+export async function deleteRepeatEnquiry(slug: string, activityId: string) {
+  return run(async () => {
+    const ctx = await authorizeProject(slug, { manager: true });
+    const { data: activity } = await ctx.supabase
+      .from("lead_activities")
+      .select("lead_id, type")
+      .eq("id", activityId)
+      .eq("project_id", ctx.project.id)
+      .maybeSingle();
+    if (!activity || activity.type !== "enquiry") {
+      return { ok: false, error: "This enquiry no longer exists. Refresh the page." };
+    }
+
+    const { error } = await ctx.supabase.from("lead_activities").delete().eq("id", activityId).eq("project_id", ctx.project.id);
+    if (error) return { ok: false, error: dbError(error) };
+
+    const [{ data: lead }, { data: latest }] = await Promise.all([
+      ctx.supabase.from("leads").select("enquiry_count, created_at").eq("id", activity.lead_id).maybeSingle(),
+      ctx.supabase
+        .from("lead_activities")
+        .select("created_at")
+        .eq("lead_id", activity.lead_id)
+        .eq("type", "enquiry")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    if (lead) {
+      const { error: updateError } = await ctx.supabase
+        .from("leads")
+        .update({
+          enquiry_count: Math.max(1, lead.enquiry_count - 1),
+          last_enquiry_at: latest?.created_at ?? lead.created_at,
+        })
+        .eq("id", activity.lead_id)
+        .eq("project_id", ctx.project.id);
+      if (updateError) return { ok: false, error: dbError(updateError) };
+    }
+    return { ok: true, message: "Repeat enquiry deleted" };
+  });
+}
+
 export async function convertLead(slug: string, leadId: string) {
   return run<{ contactId: string }>(async () => {
     const ctx = await authorizeProject(slug);

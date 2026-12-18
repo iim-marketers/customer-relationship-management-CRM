@@ -4,7 +4,7 @@ import { ArrowRightLeftIcon, CheckIcon, Trash2Icon, UserCheckIcon } from "lucide
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { addLeadNote, convertLead, deleteLead, deleteTask, logRepeatEnquiry, setFollowUp, toggleTask } from "@/app/p/[slug]/(crm)/actions";
+import { addLeadNote, convertLead, deleteLead, deleteRepeatEnquiry, deleteTask, logRepeatEnquiry, setFollowUp, toggleTask } from "@/app/p/[slug]/(crm)/actions";
 import { toOptions } from "@/components/crm/fields";
 import { DateTimePicker } from "@/components/crm/date-time-picker";
 import { useAction } from "@/components/crm/use-action";
@@ -208,6 +208,37 @@ export function DeleteTaskButton({ slug, taskId, title }: { slug: string; taskId
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={() => run(() => deleteTask(slug, taskId))}>
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function DeleteEnquiryButton({ slug, activityId }: { slug: string; activityId: string }) {
+  const { pending, run } = useAction();
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Delete repeat enquiry"
+          disabled={pending}
+          className="size-6 shrink-0 text-muted-foreground hover:text-destructive"
+        >
+          <Trash2Icon />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete this repeat enquiry?</AlertDialogTitle>
+          <AlertDialogDescription>It&apos;s removed from the timeline and the lead&apos;s enquiry count goes down by one. It can&apos;t be undone.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={() => run(() => deleteRepeatEnquiry(slug, activityId))}>
             Delete
           </AlertDialogAction>
         </AlertDialogFooter>

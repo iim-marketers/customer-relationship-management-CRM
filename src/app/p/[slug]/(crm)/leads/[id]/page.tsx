@@ -39,6 +39,7 @@ import { LeadCallLogProvider, LeadStageMenu } from "../lead-stage-menu";
 import {
   ContactLink,
   ConvertButton,
+  DeleteEnquiryButton,
   DeleteLeadButton,
   DeleteTaskButton,
   FollowUpEditor,
@@ -402,7 +403,21 @@ async function LeadDetail({ params }: Props) {
                             </h3>
                             <ol className="space-y-3">
                               {v.items.map((m) => (
-                                <ActivityItem key={m.id} m={m} tz={tz} />
+                                <ActivityItem
+                                  key={m.id}
+                                  m={m}
+                                  tz={tz}
+                                  onDelete={
+                                    ctx.canDelete &&
+                                    m.type === "enquiry" &&
+                                    m.id !== "enquiry" ? (
+                                      <DeleteEnquiryButton
+                                        slug={slug}
+                                        activityId={m.id}
+                                      />
+                                    ) : null
+                                  }
+                                />
                               ))}
                             </ol>
                           </section>
@@ -649,7 +664,15 @@ type Message = {
 };
 type Visit = { stageId: string; from: string; to: string | null };
 
-function ActivityItem({ m, tz }: { m: Message; tz: string }) {
+function ActivityItem({
+  m,
+  tz,
+  onDelete,
+}: {
+  m: Message;
+  tz: string;
+  onDelete?: React.ReactNode;
+}) {
   const time = (
     <span className="shrink-0 text-xs text-muted-foreground">
       {fmt.dateTime(m.at, tz)}
@@ -693,7 +716,10 @@ function ActivityItem({ m, tz }: { m: Message; tz: string }) {
               </span>
             )}
           </span>
-          {time}
+          <span className="flex items-center gap-1">
+            {time}
+            {onDelete}
+          </span>
         </div>
         <p className="mt-1 rounded-lg bg-muted/60 px-3 py-2 text-sm whitespace-pre-wrap break-words">
           {m.body}

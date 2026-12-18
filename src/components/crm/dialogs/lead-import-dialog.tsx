@@ -142,6 +142,7 @@ export function LeadImportDialog({
   const [result, setResult] = useState<
     (ImportLeadsResult & { error?: string }) | null
   >(null);
+  const [retryRows, setRetryRows] = useState<ImportLeadRow[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const reset = () => {
@@ -149,6 +150,7 @@ export function LeadImportDialog({
     setSheet(null);
     setMapping({});
     setResult(null);
+    setRetryRows([]);
     setProgress({ done: 0, total: 0 });
   };
 
@@ -279,14 +281,17 @@ export function LeadImportDialog({
     return { ready, issues };
   }, [sheet, mapping, defaults, lookups]);
 
-  const runImport = async () => {
+  const runImport = async (
+    rows: ImportLeadRow[],
+    previous?: ImportLeadsResult,
+  ) => {
     if (!sheet) return;
-    const rows = prepared.ready;
     const total: ImportLeadsResult & { error?: string } = {
-      created: 0,
-      repeats: 0,
+      created: previous?.created ?? 0,
+      repeats: previous?.repeats ?? 0,
       failed: [],
     };
+    let attempted = rows.length;
     setProgress({ done: 0, total: rows.length });
     setStep("import");
     for (let i = 0; i < rows.length; i += IMPORT_BATCH_SIZE) {
@@ -300,6 +305,7 @@ export function LeadImportDialog({
       }
       if (!res.ok) {
         total.error = `${res.error} Stopped after ${i.toLocaleString("en-IN")} of ${rows.length.toLocaleString("en-IN")} rows.`;
+        attempted = i;
         break;
       }
       total.created += res.data?.created ?? 0;
@@ -307,6 +313,11 @@ export function LeadImportDialog({
       total.failed.push(...(res.data?.failed ?? []));
       setProgress({ done: i + batch.length, total: rows.length });
     }
+    const failedRows = new Set(total.failed.map((f) => f.row));
+    setRetryRows([
+      ...rows.slice(0, attempted).filter((r) => failedRows.has(r.row)),
+      ...rows.slice(attempted),
+    ]);
     setResult(total);
     setStep("done");
     if (total.error) toast.error(total.error);
@@ -865,7 +876,7 @@ export function LeadImportDialog({
                     <ArrowLeftIcon /> Back
                   </Button>
                   <Button
-                    onClick={runImport}
+                    onClick={() => runImport(prepared.ready)}
                     disabled={!mappedAny || prepared.ready.length === 0}
                   >
                     <UploadIcon /> Import{" "}
@@ -879,6 +890,16 @@ export function LeadImportDialog({
                   <Button variant="outline" onClick={reset}>
                     Import another file
                   </Button>
+                  {retryRows.length > 0 && (
+                    <Button
+                      variant="outline"
+                      onClick={() => runImport(retryRows, result ?? undefined)}
+                    >
+                      <RefreshCwIcon /> Retry{" "}
+                      {retryRows.length.toLocaleString("en-IN")} failed{" "}
+                      {retryRows.length === 1 ? "row" : "rows"}
+                    </Button>
+                  )}
                   <Button onClick={() => onOpenChange(false)}>Done</Button>
                 </>
               )}
