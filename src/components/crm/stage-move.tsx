@@ -35,7 +35,7 @@ const isAppointmentStage = (stage: Stage | undefined) => stage?.kind === "open" 
 export const promptsCallLog = (from: Stage | undefined, to: Stage | undefined) =>
   from?.kind === "open" && /attempting/i.test(from.name) && !!to && asksForFollowUp(to);
 
-function suggestedFollowUp(current: string | null, tz: string) {
+export function suggestedFollowUp(current: string | null, tz: string) {
   const now = new Date();
   if (current && new Date(current) > now) return toZonedInput(current, tz);
   return `${addDaysYmd(toZonedInput(now, tz).slice(0, 10), 2)}T10:00`;

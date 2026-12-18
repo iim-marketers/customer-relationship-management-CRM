@@ -20,6 +20,7 @@ import { toZonedInput } from "@/lib/dates";
 import type { ClientLookups } from "@/lib/project";
 import type { Lead, Stage } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { LeadInterestDialog } from "./lead-interest-dialog";
 
 type CallLead = MovableLead & Pick<Lead, "phone" | "branch_id" | "project_id">;
 
@@ -38,8 +39,10 @@ export function LeadCallLogProvider({
 }) {
   const [target, setTarget] = useState<{ lead: CallLead; when: string } | null>(null);
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const show = (lead: CallLead) => {
     setTarget({ lead, when: toZonedInput(new Date(), tz) });
+    setAsking(false);
     setOpen(true);
   };
 
@@ -47,17 +50,29 @@ export function LeadCallLogProvider({
     <LogCallContext.Provider value={show}>
       {children}
       {target && (
-        <CallLogDialog
-          key={target.lead.id}
-          slug={slug}
-          projectId={target.lead.project_id}
-          lookups={lookups}
-          tz={tz}
-          defaultWhen={target.when}
-          lead={target.lead}
-          open={open}
-          onOpenChange={setOpen}
-        />
+        <>
+          <CallLogDialog
+            key={target.lead.id}
+            slug={slug}
+            projectId={target.lead.project_id}
+            lookups={lookups}
+            tz={tz}
+            defaultWhen={target.when}
+            lead={target.lead}
+            open={open}
+            onOpenChange={setOpen}
+            onLogged={(withFollowUp) => setAsking(!withFollowUp)}
+          />
+          <LeadInterestDialog
+            key={`${target.lead.id}-interest`}
+            slug={slug}
+            tz={tz}
+            lead={target.lead}
+            stages={lookups.stages}
+            open={asking}
+            onOpenChange={setAsking}
+          />
+        </>
       )}
     </LogCallContext.Provider>
   );

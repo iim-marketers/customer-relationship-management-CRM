@@ -65,6 +65,7 @@ export function CallLogDialog({
   trigger,
   open: openProp,
   onOpenChange: onOpenChangeProp,
+  onLogged,
 }: {
   slug: string;
   projectId: string;
@@ -76,6 +77,7 @@ export function CallLogDialog({
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  onLogged?: (withFollowUp: boolean) => void;
 }) {
   const router = useRouter();
   const [openState, setOpenState] = useState(false);
@@ -160,6 +162,7 @@ export function CallLogDialog({
                 (r) => {
                   setRecording(null);
                   setOpen(false);
+                  onLogged?.(!!fd.get("next_follow_up_at"));
                   if (repeat && r.data?.id) router.replace(`/p/${slug}/call-logs/${r.data.id}`);
                 },
               )
