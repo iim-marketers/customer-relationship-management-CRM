@@ -1,6 +1,5 @@
 import { FolderXIcon, LogOutIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BrandMark } from "@/components/brand";
@@ -48,9 +47,9 @@ async function NoCrm() {
             <LogOutIcon /> Sign out
           </Button>
         </SignOutForm>
-        <Button asChild>
-          <Link href="/signup">Sign up</Link>
-        </Button>
+        <SignOutForm redirectTo="/signup">
+          <Button>Sign up</Button>
+        </SignOutForm>
       </div>
     </div>
   );
