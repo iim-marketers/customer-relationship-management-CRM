@@ -84,7 +84,7 @@ export default function SignupPage() {
           <p className="mt-4 text-center text-sm text-muted-foreground">
             Have an account?{" "}
             <Link
-              href="/login"
+              href="/sign-in"
               className="font-medium text-primary hover:underline"
             >
               Sign in

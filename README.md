@@ -9,7 +9,7 @@ settings and a branded login page. One person can belong to many projects and sw
 | Area | What it does |
 | --- | --- |
 | **Sign up** | One form: project name, industry, your name, username, email, password and confirmation. No email verification step: the account is created confirmed and you land in your new project. A database trigger creates the project with a default pipeline, lead sources and branch. |
-| **Login** | Email or username. `/login` (all projects) and a branded `/p/<slug>/login` per project that only lets that project's members in. |
+| **Login** | Email or username. `/sign-in` (all projects) and a branded `/p/<slug>/login` per project that only lets that project's members in. |
 | **Forgot password** | `/forgot-password` emails a 6-digit code (via Resend). The code is valid for 10 minutes and allows 5 tries; then the user sets a new password and is signed in. |
 | **Dashboard** | KPIs, stage pipeline, repeat enquiries, follow-up queue, upcoming appointments, newest leads. |
 | **To-Do** | Week strip, overdue section, follow-ups + tasks per day, stage chips, snooze. |
@@ -99,7 +99,7 @@ scripts/test-schema.mjs   schema + RLS tests in in-process Postgres (npm run tes
 src/proxy.ts              session refresh + auth redirects
 src/lib/project.ts        data access layer: auth + project membership + lookups
 src/lib/dates.ts          timezone-aware date helpers (each project has a timezone)
-src/app/(auth)/           login, signup, auth actions
+src/app/(auth)/           sign-in, sign-up, auth actions
 src/app/projects/         project picker + "new project"
 src/app/p/[slug]/login    branded per-project login
 src/app/p/[slug]/(crm)/   the CRM: dashboard, todo, leads, appointments, contacts,

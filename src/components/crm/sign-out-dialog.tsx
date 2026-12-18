@@ -16,13 +16,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-async function signOutAndGoHome() {
-  await signOut();
-  window.location.replace("/");
-}
-
-export function SignOutForm({ children }: { children: React.ReactNode }) {
-  return <form action={signOutAndGoHome}>{children}</form>;
+export function SignOutForm({ children, redirectTo = "/" }: { children: React.ReactNode; redirectTo?: string }) {
+  async function signOutAndRedirect() {
+    await signOut();
+    window.location.replace(redirectTo);
+  }
+  return <form action={signOutAndRedirect}>{children}</form>;
 }
 
 export function SignOutDialog({
