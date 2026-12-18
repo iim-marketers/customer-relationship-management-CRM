@@ -8,14 +8,14 @@ export function ResettingTabs({
   ...props
 }: Omit<React.ComponentProps<typeof Tabs>, "value" | "defaultValue" | "onValueChange"> & { initialValue: string }) {
   const [value, setValue] = useState(initialValue);
-  const [lastInitial, setLastInitial] = useState(initialValue);
+  const [lastInitial, setLastInitial] = useState<string | null>(initialValue);
 
   if (initialValue !== lastInitial) {
     setLastInitial(initialValue);
     setValue(initialValue);
   }
 
-  useLayoutEffect(() => () => setValue(initialValue), [initialValue]);
+  useLayoutEffect(() => () => setLastInitial(null), []);
 
   return <Tabs value={value} onValueChange={setValue} {...props} />;
 }

@@ -32,6 +32,8 @@ type Request = {
 
 const asksForFollowUp = (stage: Stage) => stage.kind === "open" && /contacted/i.test(stage.name);
 const isAppointmentStage = (stage: Stage | undefined) => stage?.kind === "open" && /appointment/i.test(stage.name);
+export const promptsCallLog = (from: Stage | undefined, to: Stage | undefined) =>
+  from?.kind === "open" && /attempting/i.test(from.name) && !!to && asksForFollowUp(to);
 
 function suggestedFollowUp(current: string | null, tz: string) {
   const now = new Date();
@@ -54,7 +56,8 @@ export function useStageMove({
   const [checking, setChecking] = useState(false);
 
   const askFollowUpOrCommit = (lead: MovableLead, to: Stage, opts: StageMoveOptions) => {
-    if (asksForFollowUp(to)) {
+    const from = stages.find((s) => s.id === lead.stage_id);
+    if (asksForFollowUp(to) && !promptsCallLog(from, to)) {
       setRequest({ step: "followUp", lead, to, opts, defaultWall: suggestedFollowUp(lead.follow_up_at, tz) });
       return;
     }

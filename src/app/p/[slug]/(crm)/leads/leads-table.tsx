@@ -23,27 +23,11 @@ import type { SortState } from "@/lib/sorting";
 import type { Lead } from "@/lib/types";
 import { LeadActionsMenu } from "./lead-actions-menu";
 import { LeadBulkBar } from "./lead-bulk-bar";
-import { LeadStageMenu } from "./lead-stage-menu";
+import { LeadCallLogProvider, LeadStageMenu } from "./lead-stage-menu";
 import { activityState, FollowUpChip, MemberAvatar, TintChip } from "./lead-ui";
 import { SkeletonRows, TableSkeleton } from "./leads-loading";
 
-export function LeadsTable({
-  slug,
-  tz,
-  lookups,
-  leads,
-  page,
-  pageSize,
-  defaultPageSize,
-  total,
-  pathname,
-  searchParams,
-  sort,
-  canDelete,
-  canAssign,
-  nowIso,
-  todayEndIso,
-}: {
+type LeadsTableProps = {
   slug: string;
   tz: string;
   lookups: ClientLookups;
@@ -59,7 +43,33 @@ export function LeadsTable({
   canAssign: boolean;
   nowIso: string;
   todayEndIso: string;
-}) {
+};
+
+export function LeadsTable(props: LeadsTableProps) {
+  return (
+    <LeadCallLogProvider slug={props.slug} tz={props.tz} lookups={props.lookups}>
+      <LeadsTableView {...props} />
+    </LeadCallLogProvider>
+  );
+}
+
+function LeadsTableView({
+  slug,
+  tz,
+  lookups,
+  leads,
+  page,
+  pageSize,
+  defaultPageSize,
+  total,
+  pathname,
+  searchParams,
+  sort,
+  canDelete,
+  canAssign,
+  nowIso,
+  todayEndIso,
+}: LeadsTableProps) {
   const [pending] = useNavTransition();
   const pageKey = leads.map((l) => l.id).join(",");
   const [selection, setSelection] = useState({ key: "", ids: new Set<string>() });

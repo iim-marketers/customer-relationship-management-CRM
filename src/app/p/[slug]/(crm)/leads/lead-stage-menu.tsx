@@ -1,10 +1,11 @@
 "use client";
 
 import { ChevronDownIcon, CircleXIcon, TrophyIcon } from "lucide-react";
-import { useOptimistic } from "react";
+import { createContext, useContext, useOptimistic, useState } from "react";
 import { moveLeadStage } from "@/app/p/[slug]/(crm)/actions";
+import { CallLogDialog } from "@/app/p/[slug]/(crm)/call-logs/call-log-dialog";
 import { StageBadge } from "@/components/crm/badges";
-import { type MovableLead, useStageMove } from "@/components/crm/stage-move";
+import { type MovableLead, promptsCallLog, useStageMove } from "@/components/crm/stage-move";
 import { useAction } from "@/components/crm/use-action";
 import {
   DropdownMenu,
@@ -15,8 +16,52 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { Stage } from "@/lib/types";
+import { toZonedInput } from "@/lib/dates";
+import type { ClientLookups } from "@/lib/project";
+import type { Lead, Stage } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+type CallLead = MovableLead & Pick<Lead, "phone" | "branch_id" | "project_id">;
+
+const LogCallContext = createContext<((lead: CallLead) => void) | null>(null);
+
+export function LeadCallLogProvider({
+  slug,
+  tz,
+  lookups,
+  children,
+}: {
+  slug: string;
+  tz: string;
+  lookups: ClientLookups;
+  children: React.ReactNode;
+}) {
+  const [target, setTarget] = useState<{ lead: CallLead; when: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  const show = (lead: CallLead) => {
+    setTarget({ lead, when: toZonedInput(new Date(), tz) });
+    setOpen(true);
+  };
+
+  return (
+    <LogCallContext.Provider value={show}>
+      {children}
+      {target && (
+        <CallLogDialog
+          key={target.lead.id}
+          slug={slug}
+          projectId={target.lead.project_id}
+          lookups={lookups}
+          tz={tz}
+          defaultWhen={target.when}
+          lead={target.lead}
+          open={open}
+          onOpenChange={setOpen}
+        />
+      )}
+    </LogCallContext.Provider>
+  );
+}
 
 export function LeadStageMenu({
   slug,
@@ -26,21 +71,32 @@ export function LeadStageMenu({
 }: {
   slug: string;
   tz: string;
-  lead: MovableLead;
+  lead: CallLead;
   stages: Stage[];
 }) {
   const { pending, run } = useAction();
+  const logCall = useContext(LogCallContext);
   const [current, setCurrent] = useOptimistic(lead.stage_id);
   const stage = stages.find((s) => s.id === current);
   const { requestMove, checking, dialogs } = useStageMove({
     slug,
     tz,
     stages,
-    commit: (leadId, to, opts) =>
-      run(async () => {
-        setCurrent(to);
-        return moveLeadStage(slug, leadId, to, opts);
-      }),
+    commit: (leadId, to, opts) => {
+      const thenLogCall = promptsCallLog(
+        stages.find((s) => s.id === lead.stage_id),
+        stages.find((s) => s.id === to),
+      );
+      run(
+        async () => {
+          setCurrent(to);
+          return moveLeadStage(slug, leadId, to, opts);
+        },
+        () => {
+          if (thenLogCall) logCall?.(lead);
+        },
+      );
+    },
   });
 
   if (lead.contact_id) {
