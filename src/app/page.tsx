@@ -30,7 +30,7 @@ export default function Home() {
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-4">
           <Link
-            href="/signup"
+            href="/sign-up"
             className="rounded-xl border border-[#115e59] bg-[#0f766e] px-6 py-3 text-lg font-medium text-white shadow-md transition hover:-translate-y-px hover:bg-[#115e59]"
           >
             Get Started
@@ -127,7 +127,7 @@ export default function Home() {
         </h2>
         <div className="mt-8 flex flex-wrap justify-center gap-4">
           <Link
-            href="/signup"
+            href="/sign-up"
             className="rounded-lg border border-[#115e59] bg-[#0f766e] px-8 py-4 text-lg font-medium text-white shadow-md transition hover:-translate-y-px hover:bg-[#115e59]"
           >
             Create your first project

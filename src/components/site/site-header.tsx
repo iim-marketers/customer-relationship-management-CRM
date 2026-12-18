@@ -73,7 +73,7 @@ export function SiteHeader() {
             Sign in
           </Link>
           <Link
-            href="/signup"
+            href="/sign-up"
             className="hidden rounded-md border border-[#115e59] bg-[#0f766e] px-4 py-2 md:block text-sm font-medium whitespace-nowrap text-white shadow-sm transition hover:bg-[#115e59]"
           >
             Get started

@@ -23,9 +23,7 @@ export async function createClient({ timeoutMs }: { timeoutMs?: number } = {}) {
             cookiesToSet.forEach(({ name, value, options }) =>
               cookieStore.set(name, value, options),
             );
-          } catch {
-            // Read-only in Server Components; the proxy refreshes the session instead.
-          }
+          } catch {}
         },
       },
     },

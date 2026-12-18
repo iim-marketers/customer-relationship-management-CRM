@@ -11,7 +11,6 @@ export const usernameSchema = z
   .regex(USERNAME_PATTERN, "Use only letters, numbers, underscores and hyphens");
 
 export const PASSWORD_MIN = 8;
-// bcrypt (used by Supabase Auth) ignores anything past 72 bytes.
 export const PASSWORD_MAX = 72;
 
 export const passwordSchema = z

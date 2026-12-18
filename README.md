@@ -99,7 +99,7 @@ scripts/test-schema.mjs   schema + RLS tests in in-process Postgres (npm run tes
 src/proxy.ts              session refresh + auth redirects
 src/lib/project.ts        data access layer: auth + project membership + lookups
 src/lib/dates.ts          timezone-aware date helpers (each project has a timezone)
-src/app/(auth)/           sign-in, signup, auth actions
+src/app/(auth)/           sign-in, sign-up, auth actions
 src/app/projects/         project picker + "new project"
 src/app/p/[slug]/login    branded per-project login
 src/app/p/[slug]/(crm)/   the CRM: dashboard, todo, leads, appointments, contacts,

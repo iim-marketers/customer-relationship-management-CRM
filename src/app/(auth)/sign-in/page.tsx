@@ -21,7 +21,7 @@ export default function LoginPage() {
         </Suspense>
         <p className="mt-6 text-center text-sm text-muted-foreground">
           New here?{" "}
-          <Link href="/signup" className="font-medium text-primary hover:underline">
+          <Link href="/sign-up" className="font-medium text-primary hover:underline">
             Create a project
           </Link>
         </p>

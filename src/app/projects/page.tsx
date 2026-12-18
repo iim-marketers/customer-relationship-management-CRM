@@ -47,7 +47,7 @@ async function NoCrm() {
             <LogOutIcon /> Sign out
           </Button>
         </SignOutForm>
-        <SignOutForm redirectTo="/signup">
+        <SignOutForm redirectTo="/sign-up">
           <Button>Sign up</Button>
         </SignOutForm>
       </div>

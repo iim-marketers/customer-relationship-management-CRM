@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { appPathFor } from "@/lib/enter-app";
 
-const SIGNED_OUT_ONLY = new Set(["/", "/sign-in", "/signup", "/forgot-password"]);
+const SIGNED_OUT_ONLY = new Set(["/", "/sign-in", "/sign-up", "/forgot-password"]);
 
 function safeNext(next: string | null) {
   return next?.startsWith("/") && !next.startsWith("//") ? next : null;

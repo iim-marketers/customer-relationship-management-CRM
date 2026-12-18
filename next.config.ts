@@ -17,6 +17,7 @@ const nextConfig: NextConfig = {
       },
       { source: "/p/:slug/login", destination: "/sign-in", permanent: true },
       { source: "/login", destination: "/sign-in", permanent: true },
+      { source: "/signup", destination: "/sign-up", permanent: true },
       {
         source: "/p/:slug/contacts/:path*",
         destination: "/p/:slug/customers/:path*",
