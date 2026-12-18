@@ -179,7 +179,7 @@ export async function addMember(slug: string, formData: FormData) {
     if (error) return { ok: false, error: dbError(error) };
     return {
       ok: true,
-      message: existing ? "Existing login added to this CRM" : "Account created — they can sign in at /login",
+      message: existing ? "Existing login added to this CRM" : "Account created — they can sign in at /sign-in",
     };
   });
 }

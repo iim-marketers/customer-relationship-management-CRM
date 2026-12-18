@@ -88,7 +88,7 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
 
   const supabase = await createClient();
   const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-  if (signInError) redirect("/login");
+  if (signInError) redirect("/sign-in");
 
   const { data: project } = await supabase
     .from("projects")

@@ -19,7 +19,7 @@ export default function NotFound() {
           <Link href="/">Back to home</Link>
         </Button>
         <Button asChild size="lg" variant="outline" className="px-5">
-          <Link href="/login">Sign in</Link>
+          <Link href="/sign-in">Sign in</Link>
         </Button>
       </div>
     </main>

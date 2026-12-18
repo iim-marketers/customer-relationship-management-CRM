@@ -67,7 +67,7 @@ export function SiteHeader() {
         <Wordmark />
         <div className="ml-auto flex items-center gap-2">
           <Link
-            href="/login"
+            href="/sign-in"
             className="rounded-md border border-[#0f766e]/35 bg-white px-4 py-2 text-sm font-medium whitespace-nowrap text-[#0f766e] shadow-sm transition hover:border-[#0f766e] hover:bg-[#f0fdfa] dark:border-primary/40 dark:bg-transparent dark:text-primary dark:hover:border-primary dark:hover:bg-primary/10"
           >
             Sign in

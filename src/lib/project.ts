@@ -18,14 +18,14 @@ async function sessionUser() {
 export const requireUser = cache(async (next?: string) => {
   const { supabase, user } = await sessionUser();
   if (!user) {
-    redirect(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
+    redirect(next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in");
   }
   return { supabase, user };
 });
 
 export const getProjectContext = cache(async (slug: string) => {
   const { supabase, user } = await sessionUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(`/p/${slug}/dashboard`)}`);
+  if (!user) redirect(`/sign-in?next=${encodeURIComponent(`/p/${slug}/dashboard`)}`);
 
   const { data: member } = await supabase
     .from("project_members")

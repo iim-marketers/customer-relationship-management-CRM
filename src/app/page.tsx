@@ -36,7 +36,7 @@ export default function Home() {
             Get Started
           </Link>
           <Link
-            href="/login"
+            href="/sign-in"
             className="rounded-lg bg-[#f1f2f4] px-6 py-3 text-lg font-medium text-[#0f766e] transition hover:bg-[#e7e9ed] dark:bg-secondary dark:text-foreground"
           >
             Sign in

@@ -21,7 +21,7 @@ const guardedForgotPassword = guardAction<ForgotState>(forgotPassword, (prev, er
 );
 
 export function ForgotPasswordForm() {
-  const loginHref = "/login";
+  const loginHref = "/sign-in";
   const [state, action] = useActionState<ForgotState, FormData>(guardedForgotPassword, { step: "email" });
 
   if (state.step === "done") {

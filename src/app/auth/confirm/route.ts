@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (errorMessage) {
-    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(errorMessage)}`);
+    return NextResponse.redirect(`${origin}/sign-in?error=${encodeURIComponent(errorMessage)}`);
   }
   return NextResponse.redirect(`${origin}${next}`);
 }

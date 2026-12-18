@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { appPathFor } from "@/lib/enter-app";
 
-const SIGNED_OUT_ONLY = new Set(["/", "/login", "/signup", "/forgot-password"]);
+const SIGNED_OUT_ONLY = new Set(["/", "/sign-in", "/signup", "/forgot-password"]);
 
 function safeNext(next: string | null) {
   return next?.startsWith("/") && !next.startsWith("//") ? next : null;
@@ -47,14 +47,14 @@ export async function updateSession(request: NextRequest) {
 
   if (!signedIn && needsAuth) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = "/sign-in";
     url.search = `?next=${encodeURIComponent(pathname + search)}`;
     return redirectTo(url);
   }
 
   const isNavigation = request.method === "GET" || request.method === "HEAD";
   if (signedIn && isNavigation && SIGNED_OUT_ONLY.has(pathname)) {
-    const next = pathname === "/login" ? safeNext(request.nextUrl.searchParams.get("next")) : null;
+    const next = pathname === "/sign-in" ? safeNext(request.nextUrl.searchParams.get("next")) : null;
     const target = await appPathFor(supabase, data!.claims.sub as string, next);
     return redirectTo(new URL(target, request.url));
   }
