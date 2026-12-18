@@ -114,7 +114,6 @@ export type CallLog = {
   phone_key?: string | null;
   direction: CallDirection;
   status: CallStatus;
-  agent_status: string | null;
   handled_by: string | null;
   branch_id: string | null;
   duration_seconds: number;

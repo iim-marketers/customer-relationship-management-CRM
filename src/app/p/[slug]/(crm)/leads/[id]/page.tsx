@@ -40,6 +40,7 @@ import {
   ContactLink,
   ConvertButton,
   DeleteLeadButton,
+  DeleteTaskButton,
   FollowUpEditor,
   NoteComposer,
   TaskCheck,
@@ -521,6 +522,13 @@ async function LeadDetail({ params }: Props) {
                               · {fmt.dateTime(t.due_at, tz)}
                             </p>
                           </div>
+                          <span className="-my-1">
+                            <DeleteTaskButton
+                              slug={slug}
+                              taskId={t.id}
+                              title={t.title}
+                            />
+                          </span>
                         </li>
                       );
                     })}

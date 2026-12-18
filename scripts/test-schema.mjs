@@ -153,6 +153,15 @@ const taskLeak = (await asUser(carol.id, `select count(*)::int n from tasks wher
 const general = (await asUser(carol.id, `select count(*)::int n from tasks where lead_id is null and title='general'`)).rows[0].n;
 apptLeak === 0 && taskLeak === 0 && general === 1 ? ok("appointments and tasks follow lead access; unlinked tasks stay shared") : fail(JSON.stringify({ apptLeak, taskLeak, general }));
 
+const { rows: [carolTask, daveTask, sharedTask] } = await db.query(
+  `insert into tasks (project_id, lead_id, title, due_at) values ($1, $2, 'carol t', now()), ($1, $3, 'dave t', now()), ($1, null, 'shared t', now()) returning id`,
+  [pa, carolLead, daveLead],
+);
+(await asUser(carol.id, `delete from tasks where id=$1 returning id`, [carolTask.id])).rows.length === 1 ? ok("agent can delete tasks on their own lead") : fail("agent can't delete own lead's task");
+(await asUser(carol.id, `delete from tasks where id=$1 returning id`, [daveTask.id])).rows.length === 0 ? ok("agent can't delete tasks on another's lead") : fail("agent deleted another's lead task");
+(await asUser(carol.id, `delete from tasks where id=$1 returning id`, [sharedTask.id])).rows.length === 0 ? ok("agent can't delete unlinked tasks") : fail("agent deleted an unlinked task");
+(await asUser(erin.id, `delete from tasks where id = any($1) returning id`, [[daveTask.id, sharedTask.id]])).rows.length === 2 ? ok("manager can delete any task") : fail("manager task delete");
+
 const { rows: [call] } = await db.query(`insert into call_logs (project_id, phone, created_by) values ($1, '9111111111', $2) returning id`, [pa, carol.id]);
 try { await asUser(carol.id, `update call_logs set lead_id=$1 where id=$2`, [daveLead, call.id]); fail("agent linked a call to another's lead"); } catch { ok("agent can't link calls to another's lead"); }
 

@@ -39,6 +39,19 @@ async function logActivity(ctx: Ctx, leadId: string, type: string, body: string)
   });
 }
 
+async function addFollowUpTask(ctx: Ctx, title: string, dueAt: string, leadId: string | null, notes: string | null = null) {
+  const { error } = await ctx.supabase.from("tasks").insert({
+    project_id: ctx.project.id,
+    title: title.slice(0, 200),
+    notes,
+    due_at: dueAt,
+    lead_id: leadId,
+    assigned_to: ctx.user.id,
+    created_by: ctx.user.id,
+  });
+  return !error;
+}
+
 const REPEAT_ON_OTHERS_LEAD = "This phone number is already on a lead that isn't assigned to you, so it was logged as a repeat enquiry on that lead.";
 
 async function canSeeLead(ctx: Ctx, leadId: string) {
@@ -283,10 +296,12 @@ export async function getUpcomingAppointment(slug: string, leadId: string): Prom
   }
 }
 
-export type StageMoveOptions = { followUp?: string | null; cancelAppointments?: boolean };
+export type StageMoveOptions = { followUp?: string | null; cancelAppointments?: boolean; task?: string };
 
-export async function moveLeadStage(slug: string, leadId: string, stageId: string, { followUp, cancelAppointments }: StageMoveOptions = {}) {
+export async function moveLeadStage(slug: string, leadId: string, stageId: string, { followUp, cancelAppointments, task }: StageMoveOptions = {}) {
   return run(async () => {
+    const taskTitle = task?.trim();
+    if (task !== undefined && (!taskTitle || !followUp)) return { ok: false, error: "Add a task for the follow-up" };
     const ctx = await authorizeProject(slug);
     const { stages } = await getLookups(slug);
     const stage = stages.find((s) => s.id === stageId);
@@ -324,6 +339,11 @@ export async function moveLeadStage(slug: string, leadId: string, stageId: strin
       .eq("project_id", ctx.project.id);
     if (error) return { ok: false, error: dbError(error) };
 
+    let taskNote = "";
+    if (taskTitle && followUpAt) {
+      taskNote = (await addFollowUpTask(ctx, taskTitle, followUpAt, leadId)) ? " and task added" : ", but the task couldn't be added";
+    }
+
     if (cancelAppointments) {
       const { data: cancelled, error: e2 } = await ctx.supabase
         .from("appointments")
@@ -339,16 +359,22 @@ export async function moveLeadStage(slug: string, leadId: string, stageId: strin
         return { ok: true, message: `Moved to ${stage.name}, appointment cancelled` };
       }
     }
-    return { ok: true, message: `Moved to ${stage.name}` };
+    return { ok: true, message: `Moved to ${stage.name}${taskNote}` };
   });
 }
 
-export async function setFollowUp(slug: string, leadId: string, wall: string | null) {
+export async function setFollowUp(slug: string, leadId: string, wall: string | null, task?: string) {
   return run(async () => {
     const ctx = await authorizeProject(slug);
+    const taskTitle = task?.trim();
+    if (task !== undefined && (!taskTitle || !wall)) return { ok: false, error: "Add a task for the follow-up" };
     const followUp = wall ? zonedToUtc(wall, ctx.tz).toISOString() : null;
     const { error } = await ctx.supabase.from("leads").update({ follow_up_at: followUp }).eq("id", leadId);
     if (error) return { ok: false, error: dbError(error) };
+    if (taskTitle && followUp) {
+      const added = await addFollowUpTask(ctx, taskTitle, followUp, leadId);
+      return { ok: true, message: added ? "Follow-up scheduled and task added" : "Follow-up scheduled, but the task couldn't be added" };
+    }
     return { ok: true, message: followUp ? "Follow-up scheduled" : "Follow-up cleared" };
   });
 }
@@ -466,8 +492,21 @@ export async function toggleTask(slug: string, taskId: string, done: boolean) {
 export async function deleteTask(slug: string, taskId: string) {
   return run(async () => {
     const ctx = await authorizeProject(slug);
-    const { error } = await ctx.supabase.from("tasks").delete().eq("id", taskId).eq("project_id", ctx.project.id);
+    const { data, error } = await ctx.supabase
+      .from("tasks")
+      .delete()
+      .eq("id", taskId)
+      .eq("project_id", ctx.project.id)
+      .select("id");
     if (error) return { ok: false, error: dbError(error) };
+    if (!data.length) {
+      return {
+        ok: false,
+        error: ctx.canDelete
+          ? "This task no longer exists. Refresh the page."
+          : "You can only delete tasks on leads assigned to you.",
+      };
+    }
     return { ok: true, message: "Task deleted" };
   });
 }
@@ -558,10 +597,15 @@ export async function createCallLog(slug: string, formData: FormData) {
     if (!phone) return { ok: false, error: "Phone number is required" };
 
     const key = phone.replace(/\D/g, "").slice(-10);
+    const leadId = idOrNull(formData.get("lead_id"));
+    const leads = ctx.supabase.from("leads").select("id, name").eq("project_id", ctx.project.id);
     const [{ data: lead }, { data: contact }] = await Promise.all([
-      ctx.supabase.from("leads").select("id, name").eq("project_id", ctx.project.id).eq("phone_key", key).limit(1).maybeSingle(),
+      leadId
+        ? leads.eq("id", leadId).maybeSingle()
+        : leads.eq("phone_key", key).order("last_enquiry_at", { ascending: false }).limit(1).maybeSingle(),
       ctx.supabase.from("contacts").select("id, name").eq("project_id", ctx.project.id).eq("phone_key", key).limit(1).maybeSingle(),
     ]);
+    if (leadId && !lead) return { ok: false, error: "This lead no longer exists. Refresh the page." };
 
     const minutes = Number(formData.get("minutes")) || 0;
     const seconds = Number(formData.get("seconds")) || 0;
@@ -591,7 +635,6 @@ export async function createCallLog(slug: string, formData: FormData) {
       contact_id: contact?.id ?? null,
       direction,
       status,
-      agent_status: str(formData.get("agent_status")),
       handled_by: str(formData.get("handled_by")),
       branch_id: idOrNull(formData.get("branch_id")),
       duration_seconds: minutes * 60 + seconds,
@@ -616,16 +659,14 @@ export async function createCallLog(slug: string, formData: FormData) {
       }
     }
     if (taskTitle && nextFollowUp) {
-      const { error: taskError } = await ctx.supabase.from("tasks").insert({
-        project_id: ctx.project.id,
-        title: taskTitle,
-        notes: lead ? null : `Follow-up on call with ${contactName ? `${contactName} (${phone})` : phone}`,
-        due_at: nextFollowUp,
-        lead_id: lead?.id ?? null,
-        assigned_to: ctx.user.id,
-        created_by: ctx.user.id,
-      });
-      if (taskError) return { ok: true, data: { id: created.id }, message: "Call logged, but the task couldn't be added" };
+      const added = await addFollowUpTask(
+        ctx,
+        taskTitle,
+        nextFollowUp,
+        lead?.id ?? null,
+        lead ? null : `Follow-up on call with ${contactName ? `${contactName} (${phone})` : phone}`,
+      );
+      if (!added) return { ok: true, data: { id: created.id }, message: "Call logged, but the task couldn't be added" };
       return { ok: true, data: { id: created.id }, message: "Call logged and task added" };
     }
     return { ok: true, data: { id: created.id }, message: "Call logged" };

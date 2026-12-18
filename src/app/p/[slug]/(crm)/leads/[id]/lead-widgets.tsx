@@ -4,7 +4,7 @@ import { ArrowRightLeftIcon, CheckIcon, Trash2Icon, UserCheckIcon } from "lucide
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { addLeadNote, convertLead, deleteLead, logRepeatEnquiry, setFollowUp, toggleTask } from "@/app/p/[slug]/(crm)/actions";
+import { addLeadNote, convertLead, deleteLead, deleteTask, logRepeatEnquiry, setFollowUp, toggleTask } from "@/app/p/[slug]/(crm)/actions";
 import { toOptions } from "@/components/crm/fields";
 import { DateTimePicker } from "@/components/crm/date-time-picker";
 import { useAction } from "@/components/crm/use-action";
@@ -177,6 +177,37 @@ export function DeleteLeadButton({ slug, leadId, name }: { slug: string; leadId:
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={() => run(() => deleteLead(slug, leadId), () => router.push(`/p/${slug}/leads`))}>
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function DeleteTaskButton({ slug, taskId, title }: { slug: string; taskId: string; title: string }) {
+  const { pending, run } = useAction();
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Delete task ${title}`}
+          disabled={pending}
+          className="shrink-0 text-muted-foreground hover:text-destructive"
+        >
+          <Trash2Icon />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete this task?</AlertDialogTitle>
+          <AlertDialogDescription>&ldquo;{title}&rdquo; will be removed. It can&apos;t be undone.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={() => run(() => deleteTask(slug, taskId))}>
             Delete
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -111,7 +111,7 @@ async function ContactDetail({ params }: { params: Params }) {
     ctx.supabase
       .from("call_logs")
       .select(
-        "id, lead_id, contact_id, contact_name, phone, direction, status, agent_status, handled_by, branch_id, duration_seconds, recording_url, recording_path, remarks, called_at",
+        "id, lead_id, contact_id, contact_name, phone, direction, status, handled_by, branch_id, duration_seconds, recording_url, recording_path, remarks, called_at",
       )
       .eq("project_id", ctx.project.id)
       .or(callFilter)

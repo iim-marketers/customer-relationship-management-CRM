@@ -39,7 +39,7 @@ export default function TodoPage(props: Props) {
 }
 
 const LEAD_COLS = "id, name, phone, stage_id, branch_id, assigned_to, follow_up_at";
-const TASK_COLS = "id, title, notes, due_at, completed_at, assigned_to, lead:leads(id, name, phone)";
+const TASK_COLS = "id, title, notes, due_at, completed_at, assigned_to, lead:leads(id, name, phone, stage_id, branch_id)";
 
 async function Todo({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -79,16 +79,17 @@ async function Todo({ params, searchParams }: Props) {
   const branchName = (id: string | null) => (lookups.multiBranch ? (lookups.branches.find((b) => b.id === id)?.name ?? null) : null);
 
   type LeadRow = { id: string; name: string; phone: string | null; stage_id: string; branch_id: string | null; assigned_to: string | null; follow_up_at: string };
-  type TaskRow = { id: string; title: string; notes: string | null; due_at: string; completed_at: string | null; assigned_to: string | null; lead: { id: string; name: string; phone: string | null } | null };
+  type TaskRow = { id: string; title: string; notes: string | null; due_at: string; completed_at: string | null; assigned_to: string | null; lead: { id: string; name: string; phone: string | null; stage_id: string; branch_id: string | null } | null };
 
   const fromLead = (l: LeadRow, overdue: boolean): TodoItem => ({
     kind: "follow_up",
     id: l.id,
     leadId: l.id,
-    title: l.name,
-    subtitle: overdue ? "Follow-up overdue" : l.follow_up_at < now.toISOString() ? "Follow-up due (missed time)" : "Follow-up due",
-    time: overdue ? fmt.dateTime(l.follow_up_at, tz) : fmt.time(l.follow_up_at, tz),
+    name: l.name,
     meta: [branchName(l.branch_id), l.phone].filter(Boolean).join(" · "),
+    detail: overdue ? "Follow-up overdue" : l.follow_up_at < now.toISOString() ? "Follow-up due (missed time)" : "Follow-up due",
+    note: lookups.memberName(l.assigned_to),
+    time: overdue ? fmt.dateTime(l.follow_up_at, tz) : fmt.time(l.follow_up_at, tz),
     stageId: l.stage_id,
     assignedTo: l.assigned_to,
     overdue,
@@ -98,11 +99,12 @@ async function Todo({ params, searchParams }: Props) {
     kind: "task",
     id: t.id,
     leadId: t.lead?.id ?? null,
-    title: t.title,
-    subtitle: t.lead ? `Task · ${t.lead.name}` : t.notes || "Task",
+    name: t.lead?.name ?? null,
+    meta: t.lead ? [branchName(t.lead.branch_id), t.lead.phone].filter(Boolean).join(" · ") : (t.notes ?? ""),
+    detail: t.title,
+    note: lookups.memberName(t.assigned_to),
     time: overdue ? fmt.dateTime(t.due_at, tz) : fmt.time(t.due_at, tz),
-    meta: [lookups.memberName(t.assigned_to), t.lead?.phone].filter(Boolean).join(" · "),
-    stageId: null,
+    stageId: t.lead?.stage_id ?? null,
     assignedTo: t.assigned_to,
     overdue,
     done: Boolean(t.completed_at),
@@ -153,6 +155,7 @@ async function Todo({ params, searchParams }: Props) {
         slug={slug}
         tz={tz}
         userId={user.id}
+        canDelete={ctx.canDelete}
         stages={lookups.stages}
         overdue={overdue}
         scheduled={scheduled}
