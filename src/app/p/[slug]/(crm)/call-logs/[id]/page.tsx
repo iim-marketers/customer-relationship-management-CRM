@@ -37,7 +37,7 @@ type Params = Promise<{ slug: string; id: string }>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CALL_COLUMNS =
-  "id, lead_id, contact_id, contact_name, phone, phone_key, direction, status, agent_status, handled_by, branch_id, duration_seconds, recording_url, recording_path, remarks, called_at";
+  "id, lead_id, contact_id, contact_name, phone, phone_key, direction, status, handled_by, branch_id, duration_seconds, recording_url, recording_path, remarks, called_at";
 
 export default function CallDetailPage({ params }: { params: Params }) {
   return (
@@ -138,7 +138,6 @@ async function CallDetail({ params }: { params: Params }) {
     ],
     ["Duration", formatDuration(call.duration_seconds)],
     ["Handled by", call.handled_by ?? "—"],
-    ["Agent status", call.agent_status ?? "—"],
     ...(lookups.multiBranch
       ? [["Branch", branchName] as [string, React.ReactNode]]
       : []),
@@ -349,7 +348,6 @@ async function CallDetail({ params }: { params: Params }) {
                             c.direction,
                             formatDuration(c.duration_seconds),
                             c.handled_by,
-                            c.agent_status?.toLowerCase(),
                           ]
                             .filter(Boolean)
                             .join(" · ")}

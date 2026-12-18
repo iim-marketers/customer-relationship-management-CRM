@@ -79,7 +79,7 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
   let query = ctx.supabase
     .from("call_logs")
     .select(
-      "id, lead_id, contact_id, contact_name, phone, phone_key, direction, status, agent_status, handled_by, branch_id, duration_seconds, recording_url, recording_path, remarks, called_at",
+      "id, lead_id, contact_id, contact_name, phone, phone_key, direction, status, handled_by, branch_id, duration_seconds, recording_url, recording_path, remarks, called_at",
       { count: "exact" },
     )
     .eq("project_id", ctx.project.id)
@@ -253,7 +253,6 @@ async function CallLogs({ params, searchParams }: { params: Params; searchParams
                         </TableCell>
                         <TableCell className="max-w-44">
                           <div className="truncate">{c.handled_by ?? "—"}</div>
-                          {c.agent_status && <div className="truncate text-xs text-muted-foreground capitalize">{c.agent_status.toLowerCase()}</div>}
                         </TableCell>
                         {lookups.multiBranch && <TableCell className="max-w-40 truncate text-muted-foreground">{branchName(c.branch_id)}</TableCell>}
                         <TableCell className="text-right tabular-nums">{formatDuration(c.duration_seconds)}</TableCell>

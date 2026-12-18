@@ -48,6 +48,7 @@ export type RepeatCallDefaults = {
 };
 
 export type LeadCallDefaults = {
+  id: string;
   name: string;
   phone: string | null;
   branch_id: string | null;
@@ -136,6 +137,7 @@ export function CallLogDialog({
             contactName={repeat?.contact_name ?? lead?.name ?? undefined}
             handledBy={repeat?.handled_by ?? undefined}
             branchId={repeat?.branch_id ?? lead?.branch_id ?? lookups.soleBranchId}
+            leadId={lead?.id}
             dirtyRef={dirtyRef}
             recordingField={(className) => (
               <RecordingField
@@ -195,6 +197,7 @@ function CallLogForm({
   contactName,
   handledBy,
   branchId,
+  leadId,
   dirtyRef,
   recordingField,
   onAnsweredChange,
@@ -209,6 +212,7 @@ function CallLogForm({
   contactName?: string;
   handledBy?: string;
   branchId: string | null;
+  leadId?: string;
   dirtyRef: React.RefObject<() => boolean>;
   recordingField: (className?: string) => React.ReactNode;
   onAnsweredChange: (answered: boolean) => void;
@@ -218,7 +222,6 @@ function CallLogForm({
 }) {
   const [answered, setAnswered] = useState(false);
   const [followUp, setFollowUp] = useState("");
-  const loneExtra = lookups.multiBranch !== answered ? "sm:col-span-2" : undefined;
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -233,6 +236,7 @@ function CallLogForm({
 
   return (
     <form ref={formRef} onSubmit={onSubmitForm(onSubmit)} className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
+      {leadId && <input type="hidden" name="lead_id" value={leadId} />}
       <TextField
         label="Phone"
         name="phone"
@@ -279,10 +283,15 @@ function CallLogForm({
       <Field label="Called at" required>
         <DateTimePicker name="called_at" required defaultValue={defaultWhen} presets={false} />
       </Field>
-      <TextField label="Handled by" name="handled_by" placeholder="Agent name or number" defaultValue={handledBy} />
-      <TextField label="Agent status" name="agent_status" placeholder="e.g. Connected, Drop" />
-      <BranchField lookups={lookups} value={branchId} className={loneExtra} />
-      {answered && recordingField(loneExtra)}
+      <TextField
+        label="Handled by"
+        name="handled_by"
+        placeholder="Agent name or number"
+        defaultValue={handledBy}
+        className={!lookups.multiBranch && !answered ? "sm:col-span-2" : undefined}
+      />
+      <BranchField lookups={lookups} value={branchId} />
+      {answered && recordingField(lookups.multiBranch ? "sm:col-span-2" : undefined)}
       <Field label="Next follow-up" className={followUp ? undefined : "sm:col-span-2"}>
         <DateTimePicker name="next_follow_up_at" tz={tz} placeholder="No follow-up" onChange={setFollowUp} />
         <p className="text-xs text-muted-foreground">Empty clears an overdue follow-up.</p>

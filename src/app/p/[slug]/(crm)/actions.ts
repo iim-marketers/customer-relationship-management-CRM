@@ -558,10 +558,15 @@ export async function createCallLog(slug: string, formData: FormData) {
     if (!phone) return { ok: false, error: "Phone number is required" };
 
     const key = phone.replace(/\D/g, "").slice(-10);
+    const leadId = idOrNull(formData.get("lead_id"));
+    const leads = ctx.supabase.from("leads").select("id, name").eq("project_id", ctx.project.id);
     const [{ data: lead }, { data: contact }] = await Promise.all([
-      ctx.supabase.from("leads").select("id, name").eq("project_id", ctx.project.id).eq("phone_key", key).limit(1).maybeSingle(),
+      leadId
+        ? leads.eq("id", leadId).maybeSingle()
+        : leads.eq("phone_key", key).order("last_enquiry_at", { ascending: false }).limit(1).maybeSingle(),
       ctx.supabase.from("contacts").select("id, name").eq("project_id", ctx.project.id).eq("phone_key", key).limit(1).maybeSingle(),
     ]);
+    if (leadId && !lead) return { ok: false, error: "This lead no longer exists. Refresh the page." };
 
     const minutes = Number(formData.get("minutes")) || 0;
     const seconds = Number(formData.get("seconds")) || 0;
@@ -591,7 +596,6 @@ export async function createCallLog(slug: string, formData: FormData) {
       contact_id: contact?.id ?? null,
       direction,
       status,
-      agent_status: str(formData.get("agent_status")),
       handled_by: str(formData.get("handled_by")),
       branch_id: idOrNull(formData.get("branch_id")),
       duration_seconds: minutes * 60 + seconds,
