@@ -2,8 +2,10 @@
 
 import {
   AlarmClockIcon,
+  BellIcon,
   CalendarDaysIcon,
   CircleCheckIcon,
+  ClipboardCheckIcon,
   MoreHorizontalIcon,
   RotateCcwIcon,
   SunriseIcon,
@@ -51,10 +53,11 @@ export type TodoItem = {
   kind: "follow_up" | "task";
   id: string;
   leadId: string | null;
-  title: string;
-  subtitle: string;
-  time: string;
+  name: string | null;
   meta: string;
+  detail: string;
+  note: string;
+  time: string;
   stageId: string | null;
   assignedTo: string | null;
   overdue: boolean;
@@ -65,6 +68,7 @@ export function TodoList({
   slug,
   tz,
   userId,
+  canDelete,
   stages,
   overdue,
   scheduled,
@@ -74,6 +78,7 @@ export function TodoList({
   slug: string;
   tz: string;
   userId: string;
+  canDelete: boolean;
   stages: Stage[];
   overdue: TodoItem[];
   scheduled: TodoItem[];
@@ -183,6 +188,7 @@ export function TodoList({
                 slug={slug}
                 tz={tz}
                 stages={stages}
+                canDelete={canDelete}
               />
             </Section>
           )}
@@ -199,6 +205,7 @@ export function TodoList({
                 slug={slug}
                 tz={tz}
                 stages={stages}
+                canDelete={canDelete}
               />
             )}
           </Section>
@@ -273,7 +280,7 @@ function TodoTableHeader() {
   return (
     <TableHeader>
       <TableRow className="bg-muted/50 text-xs hover:bg-muted/50 [&>th]:h-9 [&>th]:font-medium [&>th]:text-muted-foreground">
-        <TableHead className="pl-4">Lead / Task</TableHead>
+        <TableHead className="pl-4">Lead</TableHead>
         <TableHead className="w-44">Status</TableHead>
         <TableHead className="hidden md:table-cell">Details</TableHead>
         <TableHead className="w-40">Due</TableHead>
@@ -316,11 +323,13 @@ function TodoTable({
   slug,
   tz,
   stages,
+  canDelete,
 }: {
   items: TodoItem[];
   slug: string;
   tz: string;
   stages: Stage[];
+  canDelete: boolean;
 }) {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
@@ -355,10 +364,33 @@ function TodoTable({
             slug={slug}
             tz={tz}
             stages={stages}
+            canDelete={canDelete}
           />
         ))}
       </TableBody>
     </TableCard>
+  );
+}
+
+function TodoDetail({ item }: { item: TodoItem }) {
+  const Icon = item.kind === "task" ? ClipboardCheckIcon : BellIcon;
+  return (
+    <div className="min-w-0">
+      <div
+        className={cn(
+          "flex min-w-0 items-center gap-1.5",
+          item.overdue ? "text-destructive/90" : "text-foreground/90",
+        )}
+      >
+        <Icon className="size-3.5 shrink-0 opacity-70" />
+        <span className={cn("truncate", item.done && "line-through")}>
+          {item.detail}
+        </span>
+      </div>
+      <div className="truncate pl-5 text-xs text-muted-foreground">
+        {item.kind === "task" ? "Task" : "Follow-up"} · {item.note}
+      </div>
+    </div>
   );
 }
 
@@ -367,11 +399,13 @@ function TodoRow({
   slug,
   tz,
   stages,
+  canDelete,
 }: {
   item: TodoItem;
   slug: string;
   tz: string;
   stages: Stage[];
+  canDelete: boolean;
 }) {
   const { pending, run } = useAction();
   const stage = stages.find((s) => s.id === item.stageId);
@@ -397,36 +431,21 @@ function TodoRow({
       className={cn((pending || item.done) && "opacity-60")}
     >
       <TableCell className="py-2.5 pl-4">
-        {href ? (
+        {href && item.name ? (
           <Link
             href={href}
-            className={cn(
-              "block truncate font-medium hover:text-primary hover:underline",
-              item.done && "line-through",
-            )}
+            className="block truncate font-medium hover:text-primary hover:underline"
           >
-            {item.title}
+            {item.name}
           </Link>
         ) : (
-          <span
-            className={cn(
-              "block truncate font-medium",
-              item.done && "line-through",
-            )}
-          >
-            {item.title}
-          </span>
+          <span className="block truncate text-muted-foreground">No lead</span>
         )}
         <div className="truncate text-xs text-muted-foreground tabular-nums">
-          {item.meta || "No contact info"}
+          {item.meta || (item.name ? "No contact info" : "Not linked to a lead")}
         </div>
-        <div
-          className={cn(
-            "truncate text-xs md:hidden",
-            item.overdue ? "text-destructive/90" : "text-muted-foreground",
-          )}
-        >
-          {item.subtitle}
+        <div className="mt-1 md:hidden">
+          <TodoDetail item={item} />
         </div>
       </TableCell>
 
@@ -438,13 +457,8 @@ function TodoRow({
         )}
       </TableCell>
 
-      <TableCell
-        className={cn(
-          "hidden truncate md:table-cell",
-          item.overdue ? "text-destructive/90" : "text-muted-foreground",
-        )}
-      >
-        {item.subtitle}
+      <TableCell className="hidden max-w-0 md:table-cell">
+        <TodoDetail item={item} />
       </TableCell>
 
       <TableCell
@@ -539,14 +553,18 @@ function TodoRow({
                       </>
                     )}
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="py-1.5"
-                    variant="destructive"
-                    onSelect={() => run(() => deleteTask(slug, item.id))}
-                  >
-                    <Trash2Icon /> Delete task
-                  </DropdownMenuItem>
+                  {(canDelete || item.leadId) && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="py-1.5"
+                        variant="destructive"
+                        onSelect={() => run(() => deleteTask(slug, item.id))}
+                      >
+                        <Trash2Icon /> Delete task
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </>
               )}
             </DropdownMenuContent>

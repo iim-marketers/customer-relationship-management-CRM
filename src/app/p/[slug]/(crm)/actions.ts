@@ -492,8 +492,21 @@ export async function toggleTask(slug: string, taskId: string, done: boolean) {
 export async function deleteTask(slug: string, taskId: string) {
   return run(async () => {
     const ctx = await authorizeProject(slug);
-    const { error } = await ctx.supabase.from("tasks").delete().eq("id", taskId).eq("project_id", ctx.project.id);
+    const { data, error } = await ctx.supabase
+      .from("tasks")
+      .delete()
+      .eq("id", taskId)
+      .eq("project_id", ctx.project.id)
+      .select("id");
     if (error) return { ok: false, error: dbError(error) };
+    if (!data.length) {
+      return {
+        ok: false,
+        error: ctx.canDelete
+          ? "This task no longer exists. Refresh the page."
+          : "You can only delete tasks on leads assigned to you.",
+      };
+    }
     return { ok: true, message: "Task deleted" };
   });
 }
