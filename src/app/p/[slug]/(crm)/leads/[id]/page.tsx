@@ -5,6 +5,7 @@ import {
   CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
+  CircleDashedIcon,
   ClipboardCheckIcon,
   PencilIcon,
   PhoneIcon,
@@ -331,25 +332,37 @@ async function LeadDetail({ params }: Props) {
           <ResettingTabs initialValue={lead.stage_id} className="gap-0">
             <div className="border-b p-3">
               <CenteredTabsList className="h-auto w-full justify-start overflow-x-auto p-1 [scrollbar-width:none]">
-                {lookups.stages.map((s, i) => (
-                  <TabsTrigger
-                    key={s.id}
-                    value={s.id}
-                    disabled={!viewable(i)}
-                    className="flex-1 gap-1.5 px-3 py-1.5 font-normal data-active:font-medium"
-                  >
-                    {i < currentIndex && (
-                      <CheckIcon className="size-3.5 text-primary" />
-                    )}
-                    {i > currentIndex && viewable(i) && (
-                      <CheckIcon className="size-3.5 text-muted-foreground" />
-                    )}
-                    {i === currentIndex && (
-                      <span className="size-1.5 rounded-full bg-primary" />
-                    )}
-                    {s.name}
-                  </TabsTrigger>
-                ))}
+                {lookups.stages.map((s, i) => {
+                  const skipped = i < currentIndex && !visited.has(s.id);
+                  return (
+                    <TabsTrigger
+                      key={s.id}
+                      value={s.id}
+                      disabled={!viewable(i)}
+                      title={skipped ? `${s.name} was skipped` : undefined}
+                      className={cn(
+                        "flex-1 gap-1.5 px-3 py-1.5 font-normal data-active:font-medium",
+                        skipped &&
+                          "text-muted-foreground/70 line-through decoration-muted-foreground/50",
+                      )}
+                    >
+                      {skipped && (
+                        <CircleDashedIcon className="size-3.5 text-muted-foreground/70" />
+                      )}
+                      {i < currentIndex && !skipped && (
+                        <CheckIcon className="size-3.5 text-primary" />
+                      )}
+                      {i > currentIndex && viewable(i) && (
+                        <CheckIcon className="size-3.5 text-muted-foreground" />
+                      )}
+                      {i === currentIndex && (
+                        <span className="size-1.5 rounded-full bg-primary" />
+                      )}
+                      {s.name}
+                      {skipped && <span className="sr-only">(skipped)</span>}
+                    </TabsTrigger>
+                  );
+                })}
               </CenteredTabsList>
             </div>
 
