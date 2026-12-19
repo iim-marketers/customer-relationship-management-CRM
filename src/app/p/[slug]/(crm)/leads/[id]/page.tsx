@@ -5,6 +5,7 @@ import {
   CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
+  CircleDashedIcon,
   ClipboardCheckIcon,
   PencilIcon,
   PhoneIcon,
@@ -39,6 +40,7 @@ import { LeadCallLogProvider, LeadStageMenu } from "../lead-stage-menu";
 import {
   ContactLink,
   ConvertButton,
+  DeleteEnquiryButton,
   DeleteLeadButton,
   DeleteTaskButton,
   FollowUpEditor,
@@ -330,25 +332,37 @@ async function LeadDetail({ params }: Props) {
           <ResettingTabs initialValue={lead.stage_id} className="gap-0">
             <div className="border-b p-3">
               <CenteredTabsList className="h-auto w-full justify-start overflow-x-auto p-1 [scrollbar-width:none]">
-                {lookups.stages.map((s, i) => (
-                  <TabsTrigger
-                    key={s.id}
-                    value={s.id}
-                    disabled={!viewable(i)}
-                    className="flex-1 gap-1.5 px-3 py-1.5 font-normal data-active:font-medium"
-                  >
-                    {i < currentIndex && (
-                      <CheckIcon className="size-3.5 text-primary" />
-                    )}
-                    {i > currentIndex && viewable(i) && (
-                      <CheckIcon className="size-3.5 text-muted-foreground" />
-                    )}
-                    {i === currentIndex && (
-                      <span className="size-1.5 rounded-full bg-primary" />
-                    )}
-                    {s.name}
-                  </TabsTrigger>
-                ))}
+                {lookups.stages.map((s, i) => {
+                  const skipped = i < currentIndex && !visited.has(s.id);
+                  return (
+                    <TabsTrigger
+                      key={s.id}
+                      value={s.id}
+                      disabled={!viewable(i)}
+                      title={skipped ? `${s.name} was skipped` : undefined}
+                      className={cn(
+                        "flex-1 gap-1.5 px-3 py-1.5 font-normal data-active:font-medium",
+                        skipped &&
+                          "text-muted-foreground/70 line-through decoration-muted-foreground/50",
+                      )}
+                    >
+                      {skipped && (
+                        <CircleDashedIcon className="size-3.5 text-muted-foreground/70" />
+                      )}
+                      {i < currentIndex && !skipped && (
+                        <CheckIcon className="size-3.5 text-primary" />
+                      )}
+                      {i > currentIndex && viewable(i) && (
+                        <CheckIcon className="size-3.5 text-muted-foreground" />
+                      )}
+                      {i === currentIndex && (
+                        <span className="size-1.5 rounded-full bg-primary" />
+                      )}
+                      {s.name}
+                      {skipped && <span className="sr-only">(skipped)</span>}
+                    </TabsTrigger>
+                  );
+                })}
               </CenteredTabsList>
             </div>
 
@@ -402,7 +416,21 @@ async function LeadDetail({ params }: Props) {
                             </h3>
                             <ol className="space-y-3">
                               {v.items.map((m) => (
-                                <ActivityItem key={m.id} m={m} tz={tz} />
+                                <ActivityItem
+                                  key={m.id}
+                                  m={m}
+                                  tz={tz}
+                                  onDelete={
+                                    ctx.canDelete &&
+                                    m.type === "enquiry" &&
+                                    m.id !== "enquiry" ? (
+                                      <DeleteEnquiryButton
+                                        slug={slug}
+                                        activityId={m.id}
+                                      />
+                                    ) : null
+                                  }
+                                />
                               ))}
                             </ol>
                           </section>
@@ -649,7 +677,15 @@ type Message = {
 };
 type Visit = { stageId: string; from: string; to: string | null };
 
-function ActivityItem({ m, tz }: { m: Message; tz: string }) {
+function ActivityItem({
+  m,
+  tz,
+  onDelete,
+}: {
+  m: Message;
+  tz: string;
+  onDelete?: React.ReactNode;
+}) {
   const time = (
     <span className="shrink-0 text-xs text-muted-foreground">
       {fmt.dateTime(m.at, tz)}
@@ -693,7 +729,10 @@ function ActivityItem({ m, tz }: { m: Message; tz: string }) {
               </span>
             )}
           </span>
-          {time}
+          <span className="flex items-center gap-1">
+            {time}
+            {onDelete}
+          </span>
         </div>
         <p className="mt-1 rounded-lg bg-muted/60 px-3 py-2 text-sm whitespace-pre-wrap break-words">
           {m.body}

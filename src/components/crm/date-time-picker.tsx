@@ -149,15 +149,14 @@ export function DateTimePicker({
             <XIcon className="size-3.5" />
           </button>
         )}
-        <PopoverContent align="start" className="w-auto max-w-[calc(100vw-1.5rem)] gap-0 overflow-hidden p-0">
+        <PopoverContent
+          align="start"
+          collisionPadding={12}
+          className="max-h-(--radix-popover-content-available-height) w-auto max-w-[calc(100vw-1.5rem)] gap-0 overflow-x-hidden overflow-y-auto overscroll-contain p-0 [scrollbar-width:thin]"
+        >
           {quick.length > 0 && (
-            <div className="w-0 min-w-full border-b px-2.5 pt-2.5 pb-1.5">
-              <div
-                onWheel={(e) => {
-                  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
-                }}
-                className="flex gap-1.5 overflow-x-auto pb-2 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-muted-foreground/30 hover:[&::-webkit-scrollbar-thumb]:bg-muted-foreground/50 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-muted"
-              >
+            <div className="w-0 min-w-full border-b p-2.5">
+              <div className="flex flex-wrap gap-1.5">
                 {quick.map((p) => (
                   <button
                     key={p.label}
