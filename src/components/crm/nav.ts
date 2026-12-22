@@ -11,8 +11,8 @@ import {
 
 export const NAV_GROUPS = ["Overview", "Sales", "Insights"] as const;
 
-export function navItems(contactLabel: string) {
-  return [
+export function navItems(contactLabel: string, isAgent = false) {
+  const items = [
     { href: "dashboard", label: "Dashboard", icon: LayoutDashboardIcon, group: "Overview" },
     { href: "todo", label: "To-Do", icon: ListTodoIcon, group: "Overview" },
     { href: "leads", label: "Leads", icon: ClipboardListIcon, group: "Sales" },
@@ -22,4 +22,5 @@ export function navItems(contactLabel: string) {
     { href: "reports", label: "Reports", icon: BarChart3Icon, group: "Insights" },
     { href: "settings", label: "Settings", icon: SettingsIcon, group: "Insights" },
   ] as const;
+  return isAgent ? items.filter((i) => i.href !== "settings") : items;
 }

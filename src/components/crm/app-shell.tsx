@@ -65,7 +65,7 @@ type ShellProps = {
     logo_url: string | null;
     contact_label: string;
   };
-  user: { name: string; roleLabel: string };
+  user: { name: string; roleLabel: string; isAgent: boolean };
   alerts: Promise<Alerts>;
   defaultOpen?: boolean;
   today: string;
@@ -229,9 +229,11 @@ function UserMenu({ user, slug }: { user: ShellProps["user"]; slug: string }) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link href={`/p/${slug}/settings`}>Preferences</Link>
-            </DropdownMenuItem>
+            {!user.isAgent && (
+              <DropdownMenuItem asChild>
+                <Link href={`/p/${slug}/settings`}>Preferences</Link>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={() =>
                 setTheme(resolvedTheme === "dark" ? "light" : "dark")
@@ -307,7 +309,7 @@ function AppSidebar({
   const base = `/p/${project.slug}`;
   const isActive = useActive(base);
   const { isMobile, setOpenMobile } = useSidebar();
-  const items = navItems(project.contact_label);
+  const items = navItems(project.contact_label, user.isAgent);
   const closeOnMobile = () => isMobile && setOpenMobile(false);
 
   const renderItem = (item: (typeof items)[number]) => {
