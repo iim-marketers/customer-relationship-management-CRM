@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/crm/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -74,6 +75,7 @@ async function Settings({ params, searchParams }: Props) {
   const { slug } = await params;
   const { tab } = await searchParams;
   const ctx = await getProjectContext(slug);
+  if (ctx.isAgent) redirect(`${ctx.base}/dashboard`);
   const lookupsPromise = getLookups(slug);
   const active: SectionKey = SECTIONS.some((s) => s.key === tab)
     ? (tab as SectionKey)

@@ -26,7 +26,7 @@ async function Shell({ children, params }: Props) {
   return (
     <AppShell
       project={project}
-      user={{ name: profile?.full_name || user.email || "You", roleLabel: ROLE_LABELS[role] }}
+      user={{ name: profile?.full_name || user.email || "You", roleLabel: ROLE_LABELS[role], isAgent: role === "agent" }}
       alerts={loadAlerts(supabase, project)}
       defaultOpen={sidebarOpen}
       today={formatInTz(new Date(), project.timezone, { weekday: "short", day: "numeric", month: "short" })}
