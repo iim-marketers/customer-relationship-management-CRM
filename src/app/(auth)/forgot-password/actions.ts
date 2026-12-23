@@ -7,7 +7,16 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPasswordResetCode } from "@/lib/email";
 import { enterApp } from "@/lib/enter-app";
-import { emailSchema, fieldErrorsFrom, OTP_LENGTH, passwordSchema, type FieldErrors } from "@/lib/auth-rules";
+import {
+  AGENT_PASSWORD_NOTICE,
+  canChangeOwnPassword,
+  emailSchema,
+  fieldErrorsFrom,
+  OTP_LENGTH,
+  passwordSchema,
+  type FieldErrors,
+} from "@/lib/auth-rules";
+import type { MemberRole } from "@/lib/types";
 
 const CODE_TTL_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
@@ -44,7 +53,16 @@ async function findUser(email: string) {
   return data;
 }
 
-// Reports success either way so emails can't be probed.
+async function isBlockedRole(userId: string) {
+  const { data } = await createAdminClient()
+    .from("project_members")
+    .select("role")
+    .eq("user_id", userId)
+    .maybeSingle<{ role: MemberRole }>();
+  return data ? !canChangeOwnPassword(data.role) : false;
+}
+
+// Reports success for unknown emails so they can't be probed. Agent accounts are told to ask an admin instead.
 async function requestCode(prev: ForgotState, formData: FormData): Promise<ForgotState> {
   const isResend = prev.step === "code";
   const back = (f: Feedback): ForgotState =>
@@ -66,6 +84,7 @@ async function requestCode(prev: ForgotState, formData: FormData): Promise<Forgo
 
   const user = await findUser(email);
   if (!user) return sent;
+  if (await isBlockedRole(user.id)) return back({ error: AGENT_PASSWORD_NOTICE });
 
   const admin = createAdminClient();
   const { data: recent } = await admin
@@ -133,6 +152,7 @@ async function resetPassword(prev: ForgotState, formData: FormData): Promise<For
   const invalid = fail({ fieldErrors: { code: "That code is incorrect or has expired" } });
   const user = await findUser(parsed.data.email);
   if (!user) return invalid;
+  if (await isBlockedRole(user.id)) return fail({ error: AGENT_PASSWORD_NOTICE });
 
   const admin = createAdminClient();
   const { data: entry } = await admin

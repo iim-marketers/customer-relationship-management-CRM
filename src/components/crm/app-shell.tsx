@@ -4,6 +4,7 @@ import {
   CalendarDaysIcon,
   ChevronsUpDownIcon,
   ClockIcon,
+  KeyRoundIcon,
   LogOutIcon,
   MoonIcon,
   SearchIcon,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChangePasswordDialog } from "@/app/p/[slug]/(crm)/settings/password-dialogs";
 import { PageCrumbProvider, usePageCrumb } from "@/components/crm/page-crumb";
 import { useTheme } from "next-themes";
 import { Suspense, use, useState } from "react";
@@ -192,6 +194,7 @@ function UserMenu({ user, slug }: { user: ShellProps["user"]; slug: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const { isMobile } = useSidebar();
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -234,6 +237,11 @@ function UserMenu({ user, slug }: { user: ShellProps["user"]; slug: string }) {
                 <Link href={`/p/${slug}/settings`}>Preferences</Link>
               </DropdownMenuItem>
             )}
+            {!user.isAgent && (
+              <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
+                <KeyRoundIcon /> Change password
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={() =>
                 setTheme(resolvedTheme === "dark" ? "light" : "dark")
@@ -249,6 +257,9 @@ function UserMenu({ user, slug }: { user: ShellProps["user"]; slug: string }) {
           </DropdownMenuContent>
         </DropdownMenu>
         <SignOutDialog open={signOutOpen} onOpenChange={setSignOutOpen} />
+        {!user.isAgent && (
+          <ChangePasswordDialog slug={slug} open={passwordOpen} onOpenChange={setPasswordOpen} />
+        )}
       </SidebarMenuItem>
     </SidebarMenu>
   );

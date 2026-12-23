@@ -129,7 +129,7 @@ async function Settings({ params, searchParams }: Props) {
         description={
           ctx.isAdmin
             ? "Master data, team, integrations and project configuration."
-            : "You can view settings. Ask a project admin to make changes."
+            : "You can view settings and set passwords for agents. Ask a project admin for other changes."
         }
       />
 
