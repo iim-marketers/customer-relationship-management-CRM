@@ -1,6 +1,6 @@
 "use client";
 
-import { PencilIcon, PlusIcon, UserMinusIcon } from "lucide-react";
+import { KeyRoundIcon, PencilIcon, PlusIcon, UserMinusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BranchField, SelectField, TextField } from "@/components/crm/fields";
 import { SortableHead } from "@/components/crm/sortable-head";
@@ -38,6 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { canSetPasswordFor } from "@/lib/auth-rules";
 import { ROLE_LABELS, type Branch, type MemberRole } from "@/lib/types";
 import {
   addMember,
@@ -45,6 +46,7 @@ import {
   setMemberActive,
   updateMember,
 } from "./actions";
+import { ChangeOwnPasswordButton, SetPasswordDialog } from "./password-dialogs";
 
 export type MemberRow = {
   user_id: string;
@@ -247,6 +249,7 @@ export function MembersSection({
   currentUserId: string;
 }) {
   const { pending, run } = useAction();
+  const showActions = viewerRole !== "agent";
   const branchName = (id: string | null) =>
     id ? (branches.find((b) => b.id === id)?.name ?? "—") : "All branches";
   const sorters = useMemo(
@@ -287,7 +290,7 @@ export function MembersSection({
                 <SortableHead label="Branch" sortKey="branch" {...sortProps} />
               )}
               <SortableHead label="Active" sortKey="active" {...sortProps} />
-              {isAdmin && <TableHead className="text-right">Actions</TableHead>}
+              {showActions && <TableHead className="text-right">Actions</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -336,51 +339,70 @@ export function MembersSection({
                       aria-label="Active"
                     />
                   </TableCell>
-                  {isAdmin && (
+                  {showActions && (
                     <TableCell>
                       <div className="flex justify-end gap-1">
-                        <EditMemberDialog
-                          slug={slug}
-                          member={m}
-                          branches={branches}
-                          multiBranch={multiBranch}
-                          viewerRole={viewerRole}
-                          isSelf={isSelf}
-                        />
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              aria-label="Remove member"
-                              disabled={isSelf || ownerLocked}
-                            >
-                              <UserMinusIcon />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>
-                                Remove {m.name}?
-                              </AlertDialogTitle>
-                              <AlertDialogDescription>
-                                They lose access to this project. Their login
-                                and other projects are unaffected.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
-                              <AlertDialogAction
-                                variant="destructive"
-                                onClick={() =>
-                                  run(() => removeMember(slug, m.user_id))
-                                }
+                        {isSelf ? (
+                          <ChangeOwnPasswordButton slug={slug} />
+                        ) : canSetPasswordFor(viewerRole, m.role) ? (
+                          <SetPasswordDialog slug={slug} member={m} />
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="icon-sm"
+                            aria-label="Set password"
+                            title="You can only set passwords for roles below yours"
+                            disabled
+                          >
+                            <KeyRoundIcon />
+                          </Button>
+                        )}
+                        {isAdmin && (
+                          <>
+                          <EditMemberDialog
+                            slug={slug}
+                            member={m}
+                            branches={branches}
+                            multiBranch={multiBranch}
+                            viewerRole={viewerRole}
+                            isSelf={isSelf}
+                          />
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="icon-sm"
+                                aria-label="Remove member"
+                                disabled={isSelf || ownerLocked}
                               >
-                                Remove
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                                <UserMinusIcon />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                  Remove {m.name}?
+                                </AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  They lose access to this project. Their login
+                                  and other projects are unaffected.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  variant="destructive"
+                                  onClick={() =>
+                                    run(() => removeMember(slug, m.user_id))
+                                  }
+                                >
+                                  Remove
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                          </>
+                        )}
                       </div>
                     </TableCell>
                   )}

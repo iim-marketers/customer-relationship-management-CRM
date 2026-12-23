@@ -1,9 +1,16 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient as createStatelessClient, type SupabaseClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
+import {
+  AGENT_PASSWORD_NOTICE,
+  canChangeOwnPassword,
+  canSetPasswordFor,
+  changePasswordSchema,
+  newPasswordSchema,
+} from "@/lib/auth-rules";
 import { authError, caughtError, dbError, UserError } from "@/lib/errors";
 import { normalizeDomain } from "@/lib/lead-capture";
 import { authorizeProject } from "@/lib/project";
@@ -249,6 +256,68 @@ export async function removeMember(slug: string, userId: string) {
     const { error } = await ctx.supabase.from("project_members").delete().eq("project_id", ctx.project.id).eq("user_id", userId);
     if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Member removed" };
+  });
+}
+
+const MISSING_SECRET_FOR_PASSWORDS =
+  "Changing passwords needs SUPABASE_SECRET_KEY in your environment (.env). Add it and restart the server.";
+
+export async function setMemberPassword(slug: string, userId: string, formData: FormData) {
+  return run(async () => {
+    const ctx = await authorizeProject(slug, { manager: true });
+    if (userId === ctx.user.id) return { ok: false, error: "Use Change password in your account menu to update your own password." };
+
+    const parsed = newPasswordSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+
+    const { data: target } = await ctx.supabase
+      .from("project_members")
+      .select("role, profile:profiles(full_name, email)")
+      .eq("project_id", ctx.project.id)
+      .eq("user_id", userId)
+      .maybeSingle<{ role: MemberRole; profile: { full_name: string | null; email: string | null } | null }>();
+    if (!target) return { ok: false, error: "Member not found" };
+    if (!canSetPasswordFor(ctx.role, target.role)) {
+      return { ok: false, error: "You can only set passwords for roles below yours. Ask an owner." };
+    }
+
+    if (!process.env.SUPABASE_SECRET_KEY) return { ok: false, error: MISSING_SECRET_FOR_PASSWORDS };
+    const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password: parsed.data.password });
+    if (error) return { ok: false, error: authError(error) };
+
+    const name = target.profile?.full_name || target.profile?.email || "this member";
+    return { ok: true, message: `New password set for ${name}. Share it with them securely.` };
+  });
+}
+
+export async function changeOwnPassword(slug: string, formData: FormData) {
+  return run(async () => {
+    const ctx = await authorizeProject(slug);
+    if (!canChangeOwnPassword(ctx.role)) return { ok: false, error: AGENT_PASSWORD_NOTICE };
+
+    const parsed = changePasswordSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+    if (!ctx.user.email) return { ok: false, error: "Your account has no email, so the password can't be changed here." };
+    if (!process.env.SUPABASE_SECRET_KEY) return { ok: false, error: MISSING_SECRET_FOR_PASSWORDS };
+
+    const verifier = createStatelessClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { error: verifyError } = await verifier.auth.signInWithPassword({
+      email: ctx.user.email,
+      password: parsed.data.current_password,
+    });
+    if (verifyError) {
+      return {
+        ok: false,
+        error: verifyError.message === "Invalid login credentials" ? "Your current password is incorrect." : authError(verifyError),
+      };
+    }
+    await verifier.auth.signOut({ scope: "local" });
+
+    const { error } = await createAdminClient().auth.admin.updateUserById(ctx.user.id, { password: parsed.data.password });
+    if (error) return { ok: false, error: authError(error) };
+    return { ok: true, message: "Your password has been changed." };
   });
 }
 
