@@ -190,7 +190,7 @@ function FilterPanel({ filters, state }: { filters: FilterDef[]; state: ReturnTy
       </div>
       <div className="grid gap-3 p-4 sm:grid-cols-2">
         {filters.map((f) => (
-          <label key={f.key} className="flex flex-col gap-1.5">
+          <label key={f.key} className="flex min-w-0 flex-col gap-1.5">
             <span className="text-xs font-medium text-muted-foreground">{f.label}</span>
             <Select value={params.get(f.key) ?? "all"} onValueChange={(v) => set(f.key, v)}>
               <SelectTrigger className="h-8 w-full">

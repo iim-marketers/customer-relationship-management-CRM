@@ -20,7 +20,7 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <Label htmlFor={htmlFor} required={required} className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {label}
       </Label>
