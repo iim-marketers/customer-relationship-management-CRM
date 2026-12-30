@@ -12,6 +12,7 @@ export const META_SCOPES = [
   "pages_read_engagement",
   "pages_manage_metadata",
   "ads_management",
+  "business_management",
 ];
 const ESSENTIAL_SCOPES = ["leads_retrieval", "pages_show_list", "pages_manage_metadata"];
 
@@ -137,7 +138,34 @@ export async function listPages(userToken: string) {
     after = result.paging?.next ? result.paging.cursors?.after : undefined;
     if (!after) break;
   }
-  return pages;
+  const missing = (await sharedPageIds(userToken)).filter((id) => !pages.some((p) => p.id === id));
+  const found = await Promise.all(missing.map((id) => loadPage(id, userToken)));
+  return [...pages, ...found.filter((p) => p !== null)];
+}
+
+async function sharedPageIds(userToken: string) {
+  const { appId, appSecret } = requireConfig();
+  try {
+    const { data } = await graph<{ data: { granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(
+      "debug_token",
+      { input_token: userToken },
+      { token: `${appId}|${appSecret}` },
+    );
+    const ids = (data.granular_scopes ?? []).filter((s) => s.scope === "pages_show_list").flatMap((s) => s.target_ids ?? []);
+    return [...new Set(ids)].slice(0, 50);
+  } catch (e) {
+    console.error("sharedPageIds:", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
+async function loadPage(id: string, userToken: string) {
+  try {
+    return await graph<MetaPage>(id, { fields: "id,name,access_token" }, { token: userToken });
+  } catch (e) {
+    console.error("loadPage:", e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 export const canReceiveLeads = (page: MetaPage) => Boolean(page.access_token) && (!page.tasks || page.tasks.includes("ADVERTISE"));
