@@ -63,17 +63,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import type { IntegrationKind, IntegrationRow } from "@/lib/types";
+import type { IntegrationKind, IntegrationRow, MetaFlow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
   createIntegration,
   deleteIntegration,
+  retryMetaLeads,
   rotateIntegrationSecret,
   setIntegrationActive,
   updateIntegration,
 } from "./actions";
 import { ApiSection } from "./api-section";
 import { CopyButton } from "./copy-button";
+import { connectMeta, MetaConnectDialog } from "./meta-connect-dialog";
 
 type Lookups = {
   services: { id: string; name: string; is_active?: boolean }[];
@@ -125,6 +127,12 @@ const KINDS: Record<
     tone: BRAND_TONE,
     defaultSource: "Google Ads",
   },
+  meta_ads: {
+    label: "Meta Lead Ads",
+    icon: MetaLogo,
+    tone: BRAND_TONE,
+    defaultSource: "Meta Ads",
+  },
 };
 
 function useOrigin() {
@@ -144,12 +152,14 @@ export function IntegrationsSection({
   isAdmin,
   apiKey,
   integrations,
+  metaFlow,
   lookups,
 }: {
   slug: string;
   isAdmin: boolean;
   apiKey: string | null;
   integrations: IntegrationRow[];
+  metaFlow: MetaFlow | null;
   lookups: Lookups;
 }) {
   const origin = useOrigin();
@@ -158,6 +168,8 @@ export function IntegrationsSection({
   const [setupId, setSetupId] = useState<string | null>(null);
   const [apiOpen, setApiOpen] = useState(false);
   const setupRow = integrations.find((i) => i.id === setupId) ?? null;
+  const addConnection = (kind: IntegrationKind) =>
+    kind === "meta_ads" ? connectMeta(slug) : setCreating(kind);
 
   if (!isAdmin) {
     return (
@@ -196,7 +208,7 @@ export function IntegrationsSection({
           </h3>
           {integrations.length > 0 && (
             <AddConnectionMenu
-              onAdd={setCreating}
+              onAdd={addConnection}
               onApi={() => setApiOpen(true)}
             />
           )}
@@ -219,7 +231,7 @@ export function IntegrationsSection({
                 <ConnectorCard
                   key={source.key}
                   source={source}
-                  onClick={sourceAction(source.key, setCreating, () =>
+                  onClick={sourceAction(source.key, addConnection, () =>
                     setApiOpen(true),
                   )}
                 />
@@ -255,6 +267,10 @@ export function IntegrationsSection({
         }}
         onCreated={(id) => setSetupId(id)}
       />
+
+      {metaFlow && (
+        <MetaConnectDialog slug={slug} flow={metaFlow} lookups={lookups} />
+      )}
 
       <Dialog
         open={Boolean(setupRow)}
@@ -312,7 +328,7 @@ function KindIcon({
   );
 }
 
-type SourceKey = IntegrationKind | "meta" | "api";
+type SourceKey = IntegrationKind | "api";
 
 type Source = {
   key: SourceKey;
@@ -320,7 +336,6 @@ type Source = {
   description: string;
   icon: React.ComponentType<{ className?: string }>;
   actionLabel: string;
-  soon?: boolean;
 };
 
 const SOURCES: Source[] = [
@@ -339,12 +354,11 @@ const SOURCES: Source[] = [
     actionLabel: "Connect",
   },
   {
-    key: "meta",
+    key: "meta_ads",
     title: "Meta Lead Ads",
     description: "Facebook and Instagram instant forms.",
     icon: MetaLogo,
-    actionLabel: "Coming soon",
-    soon: true,
+    actionLabel: "Connect",
   },
   {
     key: "api",
@@ -360,9 +374,7 @@ function sourceAction(
   onAdd: (kind: IntegrationKind) => void,
   onApi: () => void,
 ) {
-  if (key === "website_form" || key === "google_ads") return () => onAdd(key);
-  if (key === "api") return onApi;
-  return undefined;
+  return key === "api" ? onApi : () => onAdd(key);
 }
 
 function AddConnectionMenu({
@@ -389,7 +401,6 @@ function AddConnectionMenu({
             <Fragment key={source.key}>
               {source.key === "api" && <DropdownMenuSeparator />}
               <DropdownMenuItem
-                disabled={!action}
                 onSelect={action}
                 className="items-center gap-3 rounded-md p-2"
               >
@@ -402,14 +413,7 @@ function AddConnectionMenu({
                   <source.icon className="size-5.5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 font-medium">
-                    {source.title}
-                    {source.soon && (
-                      <span className="rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
-                        Soon
-                      </span>
-                    )}
-                  </span>
+                  <span className="block font-medium">{source.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {source.description}
                   </span>
@@ -428,45 +432,24 @@ function ConnectorCard({
   onClick,
 }: {
   source: Source;
-  onClick?: () => void;
+  onClick: () => void;
 }) {
-  const disabled = !onClick;
   return (
     <div className="flex h-full flex-col rounded-xl border bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <KindIcon
-          icon={source.icon}
-          tone={BRAND_TONE}
-          className={cn(disabled && "opacity-50")}
-        />
-        {disabled && (
-          <span className="rounded-full border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-            {source.actionLabel}
-          </span>
-        )}
-      </div>
-      <h4
-        className={cn(
-          "mt-3 font-semibold",
-          disabled && "text-muted-foreground",
-        )}
-      >
-        {source.title}
-      </h4>
+      <KindIcon icon={source.icon} tone={BRAND_TONE} />
+      <h4 className="mt-3 font-semibold">{source.title}</h4>
       <p className="mt-1 text-sm text-muted-foreground">{source.description}</p>
-      {!disabled && (
-        <div className="mt-auto pt-4">
-          <Button
-            size="sm"
-            variant={source.key === "api" ? "outline" : "default"}
-            onClick={onClick}
-          >
-            {source.key !== "api" && <PlusIcon />}
-            {source.actionLabel}
-            {source.key === "api" && <ArrowRightIcon />}
-          </Button>
-        </div>
-      )}
+      <div className="mt-auto pt-4">
+        <Button
+          size="sm"
+          variant={source.key === "api" ? "outline" : "default"}
+          onClick={onClick}
+        >
+          {source.key !== "api" && <PlusIcon />}
+          {source.actionLabel}
+          {source.key === "api" && <ArrowRightIcon />}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -489,10 +472,14 @@ function IntegrationItem({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmRotate, setConfirmRotate] = useState(false);
   const meta = KINDS[row.kind];
+  const isMeta = row.kind === "meta_ads";
+  const needsReconnect =
+    isMeta && (!row.meta_page || row.meta_page.needs_reconnect);
+  const waiting = row.meta_pending.length;
 
   const status = row.last_lead_at
     ? `${row.lead_count} ${row.lead_count === 1 ? "lead" : "leads"} · last ${ago(row.last_lead_at)}`
-    : row.kind === "google_ads" && row.last_test_at
+    : row.kind !== "website_form" && row.last_test_at
       ? `Test data received ${ago(row.last_test_at)} · waiting for the first real lead`
       : "No leads yet";
 
@@ -506,7 +493,9 @@ function IntegrationItem({
               {row.name}
             </span>
             <span className="truncate text-xs text-muted-foreground">
-              {meta.label} · source “{row.source}”
+              {meta.label}
+              {row.meta_page && ` · ${row.meta_page.page_name}`} · source “
+              {row.source}”
             </span>
           </div>
           <div
@@ -522,6 +511,16 @@ function IntegrationItem({
             )}
             <span className="min-w-0">{status}</span>
           </div>
+          {(needsReconnect || waiting > 0) && (
+            <div className="mt-1 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+              <TriangleAlertIcon className="mt-px size-3.5 shrink-0" />
+              <span className="min-w-0">
+                {needsReconnect && "Facebook access has stopped working. "}
+                {waiting > 0 &&
+                  `${waiting} ${waiting === 1 ? "lead" : "leads"} waiting to be imported.`}
+              </span>
+            </div>
+          )}
         </div>
       </div>
       <div className="flex shrink-0 items-center justify-between gap-2 border-t pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
@@ -536,9 +535,19 @@ function IntegrationItem({
           {row.is_active ? "Active" : "Paused"}
         </label>
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="sm" onClick={onSetup}>
-            <Settings2Icon /> Setup
-          </Button>
+          {isMeta ? (
+            <Button
+              variant={needsReconnect ? "default" : "outline"}
+              size="sm"
+              onClick={() => connectMeta(slug)}
+            >
+              <RefreshCwIcon /> Reconnect
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" onClick={onSetup}>
+              <Settings2Icon /> Setup
+            </Button>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label="More actions">
@@ -552,13 +561,25 @@ function IntegrationItem({
               >
                 <PencilIcon className="text-muted-foreground" /> Edit
               </DropdownMenuItem>
-              <DropdownMenuItem
-                className="gap-2 px-2 py-1.5 whitespace-nowrap"
-                onSelect={() => setConfirmRotate(true)}
-              >
-                <RefreshCwIcon className="text-muted-foreground" /> Regenerate
-                key
-              </DropdownMenuItem>
+              {!isMeta && (
+                <DropdownMenuItem
+                  className="gap-2 px-2 py-1.5 whitespace-nowrap"
+                  onSelect={() => setConfirmRotate(true)}
+                >
+                  <RefreshCwIcon className="text-muted-foreground" /> Regenerate
+                  key
+                </DropdownMenuItem>
+              )}
+              {waiting > 0 && (
+                <DropdownMenuItem
+                  className="gap-2 px-2 py-1.5 whitespace-nowrap"
+                  disabled={pending}
+                  onSelect={() => run(() => retryMetaLeads(slug, row.id))}
+                >
+                  <RefreshCwIcon className="text-muted-foreground" /> Retry
+                  waiting leads
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
@@ -579,7 +600,9 @@ function IntegrationItem({
             <AlertDialogDescription>
               {row.kind === "website_form"
                 ? "The form and its link stop working immediately. Leads already received stay in your CRM."
-                : "Google Ads can no longer send leads to this webhook. Leads already received stay in your CRM."}
+                : isMeta
+                  ? "New leads from this Facebook Page stop arriving, and any waiting leads are discarded. Leads already received stay in your CRM."
+                  : "Google Ads can no longer send leads to this webhook. Leads already received stay in your CRM."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

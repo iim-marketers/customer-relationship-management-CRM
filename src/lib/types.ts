@@ -151,7 +151,7 @@ export const ROLE_LABELS: Record<MemberRole, string> = {
   agent: "Agent",
 };
 
-export type IntegrationKind = "website_form" | "google_ads";
+export type IntegrationKind = "website_form" | "google_ads" | "meta_ads";
 
 export type IntegrationRow = {
   id: string;
@@ -170,4 +170,10 @@ export type IntegrationRow = {
   last_lead_at: string | null;
   last_test_at: string | null;
   created_at: string;
+  meta_page: { page_id: string; page_name: string; needs_reconnect: boolean } | null;
+  meta_pending: { leadgen_id: string }[];
 };
+
+export type MetaPageOption = { id: string; name: string; status: "available" | "connected" | "taken" | "no_access" };
+
+export type MetaFlow = { status: string; pages: MetaPageOption[] };

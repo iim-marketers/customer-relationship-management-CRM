@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FEATURES, featureTile } from "@/components/site/features";
+import { LegalLinks } from "@/components/site/legal-page";
 import { ScrollLink } from "@/components/site/scroll-link";
 import { SiteHeader, Wordmark } from "@/components/site/site-header";
 import { scriptFont as script } from "@/lib/fonts";
@@ -145,6 +146,7 @@ export default function Home() {
           <span className="text-muted-foreground">
             One CRM for all your projects
           </span>
+          <LegalLinks />
         </div>
       </footer>
     </div>

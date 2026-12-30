@@ -21,11 +21,14 @@ export type LoadedIntegration = {
   service: { name: string } | null;
 };
 
+export const INTEGRATION_COLUMNS =
+  "id, project_id, kind, name, public_id, secret, source, branch_id, allowed_domains, success_message, redirect_url, is_active, service:services(name)";
+
 export async function loadIntegration(admin: SupabaseClient, publicId: string, kind: IntegrationKind) {
   if (!/^[a-f0-9]{16,64}$/i.test(publicId)) return null;
   const { data } = await admin
     .from("lead_integrations")
-    .select("id, project_id, kind, name, public_id, secret, source, branch_id, allowed_domains, success_message, redirect_url, is_active, service:services(name)")
+    .select(INTEGRATION_COLUMNS)
     .eq("public_id", publicId)
     .eq("kind", kind)
     .maybeSingle();

@@ -13,6 +13,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/crm/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { loadMetaFlow } from "@/lib/meta-flow";
 import { getLookups, getProjectContext } from "@/lib/project";
 import type { IntegrationRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; meta?: string }>;
 };
 
 const SECTIONS = [
@@ -73,7 +74,7 @@ export default function SettingsPage({ params, searchParams }: Props) {
 
 async function Settings({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { tab } = await searchParams;
+  const { tab, meta } = await searchParams;
   const ctx = await getProjectContext(slug);
   if (ctx.isAgent) redirect(`${ctx.base}/dashboard`);
   const lookupsPromise = getLookups(slug);
@@ -91,14 +92,15 @@ async function Settings({ params, searchParams }: Props) {
         ctx.supabase
           .from("lead_integrations")
           .select(
-            "id, kind, name, public_id, secret, source, service_id, branch_id, allowed_domains, success_message, redirect_url, is_active, lead_count, last_lead_at, last_test_at, created_at",
+            "id, kind, name, public_id, secret, source, service_id, branch_id, allowed_domains, success_message, redirect_url, is_active, lead_count, last_lead_at, last_test_at, created_at, meta_page:meta_pages(page_id, page_name, needs_reconnect), meta_pending:meta_pending_leads(leadgen_id)",
           )
           .eq("project_id", ctx.project.id)
           .order("created_at"),
       ])
     : [{ data: null }, { data: null }];
-  const integrations = (integrationData ?? []) as IntegrationRow[];
+  const integrations = (integrationData ?? []) as unknown as IntegrationRow[];
   const lookups = await lookupsPromise;
+  const metaFlow = active === "api" && ctx.isAdmin && meta ? await loadMetaFlow(ctx, meta) : null;
 
   const counts: Record<SectionKey, number | null> = {
     users: lookups.members.length,
@@ -255,6 +257,7 @@ async function Settings({ params, searchParams }: Props) {
                 isAdmin={ctx.isAdmin}
                 apiKey={secret?.api_key ?? null}
                 integrations={integrations}
+                metaFlow={metaFlow}
                 lookups={{
                   services: lookups.services,
                   branches: lookups.branches,
