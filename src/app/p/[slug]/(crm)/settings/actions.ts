@@ -13,6 +13,9 @@ import {
 } from "@/lib/auth-rules";
 import { authError, caughtError, dbError, UserError } from "@/lib/errors";
 import { normalizeDomain } from "@/lib/lead-capture";
+import { canReceiveLeads, decryptSecret, encryptSecret, listPages, MetaError, subscribePage, unsubscribePage } from "@/lib/meta";
+import { processPending } from "@/lib/meta-leads";
+import { clearMetaSession, readMetaSession } from "@/lib/meta-session";
 import { authorizeProject } from "@/lib/project";
 import { RECORDINGS_BUCKET } from "@/lib/recordings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -427,7 +430,7 @@ export async function rotateApiKey(slug: string) {
 }
 
 const INTEGRATION_KINDS: IntegrationKind[] = ["website_form", "google_ads"];
-const DEFAULT_SOURCE: Record<IntegrationKind, string> = { website_form: "Website", google_ads: "Google Ads" };
+const DEFAULT_SOURCE: Record<IntegrationKind, string> = { website_form: "Website", google_ads: "Google Ads", meta_ads: "Meta Ads" };
 
 async function integrationValues(ctx: Awaited<ReturnType<typeof authorizeProject>>, kind: IntegrationKind, formData: FormData) {
   const name = str(formData.get("name"));
@@ -528,8 +531,95 @@ export async function rotateIntegrationSecret(slug: string, id: string) {
 export async function deleteIntegration(slug: string, id: string) {
   return run(async () => {
     const ctx = await authorizeProject(slug, { admin: true });
+    const { data: existing } = await ctx.supabase.from("lead_integrations").select("kind").eq("id", id).eq("project_id", ctx.project.id).maybeSingle();
+    if (existing?.kind === "meta_ads") await disconnectMetaPage(id);
     const { error } = await ctx.supabase.from("lead_integrations").delete().eq("id", id).eq("project_id", ctx.project.id);
     if (error) return { ok: false, error: dbError(error) };
     return { ok: true, message: "Connection deleted" };
+  });
+}
+
+async function disconnectMetaPage(integrationId: string) {
+  try {
+    const { data } = await createAdminClient().from("meta_pages").select("page_id, access_token").eq("integration_id", integrationId).maybeSingle();
+    if (data) await unsubscribePage(data.page_id, decryptSecret(data.access_token));
+  } catch (e) {
+    console.error("disconnectMetaPage:", e instanceof Error ? e.message : e);
+  }
+}
+
+const PAGE_TAKEN = "This Facebook Page is already connected to another CRM project.";
+
+export async function connectMetaPage(slug: string, pageId: string, formData: FormData) {
+  return run(async () => {
+    const ctx = await authorizeProject(slug, { admin: true });
+    const token = await readMetaSession({ userId: ctx.user.id, projectId: ctx.project.id });
+    if (!token) return { ok: false, error: "Your Facebook login has expired. Connect again." };
+
+    const admin = createAdminClient();
+    const { data: existing, error: lookupError } = await admin
+      .from("meta_pages")
+      .select("integration_id, integration:lead_integrations!inner(project_id)")
+      .eq("page_id", pageId)
+      .maybeSingle<{ integration_id: string; integration: { project_id: string } }>();
+    if (lookupError) return { ok: false, error: dbError(lookupError) };
+    if (existing && existing.integration.project_id !== ctx.project.id) return { ok: false, error: PAGE_TAKEN };
+    const values = existing ? null : await integrationValues(ctx, "meta_ads", formData);
+
+    let page;
+    try {
+      page = (await listPages(token)).find((p) => p.id === pageId);
+      if (!page?.access_token || !canReceiveLeads(page)) {
+        return { ok: false, error: "You need advertising access to this Facebook Page to connect it." };
+      }
+      await subscribePage(page.id, page.access_token);
+    } catch (e) {
+      if (!(e instanceof MetaError)) throw e;
+      console.error("connectMetaPage:", e.message);
+      return { ok: false, error: `Facebook couldn't connect this Page: ${e.message}` };
+    }
+
+    const connection = { page_name: page.name, access_token: encryptSecret(page.access_token), needs_reconnect: false, connected_at: new Date().toISOString() };
+    let integrationId = existing?.integration_id;
+    if (integrationId) {
+      const { error } = await admin.from("meta_pages").update(connection).eq("integration_id", integrationId);
+      if (error) return { ok: false, error: dbError(error) };
+    } else {
+      const { data, error } = await ctx.supabase
+        .from("lead_integrations")
+        .insert({ project_id: ctx.project.id, kind: "meta_ads", ...values })
+        .select("id")
+        .single();
+      if (error) return { ok: false, error: dbError(error) };
+      integrationId = data.id as string;
+      const { error: pageError } = await admin.from("meta_pages").insert({ integration_id: integrationId, page_id: page.id, ...connection });
+      if (pageError) {
+        await ctx.supabase.from("lead_integrations").delete().eq("id", integrationId);
+        return { ok: false, error: dbError(pageError, { unique: PAGE_TAKEN }) };
+      }
+    }
+
+    await clearMetaSession();
+    if (existing) {
+      await processPending(admin, integrationId).catch((e) => console.error("processPending:", e));
+    }
+    return { ok: true, message: existing ? `${page.name} reconnected` : `${page.name} connected` };
+  });
+}
+
+export async function retryMetaLeads(slug: string, id: string) {
+  return run(async () => {
+    const ctx = await authorizeProject(slug, { admin: true });
+    const { data: existing } = await ctx.supabase
+      .from("lead_integrations")
+      .select("id")
+      .eq("id", id)
+      .eq("project_id", ctx.project.id)
+      .eq("kind", "meta_ads")
+      .maybeSingle();
+    if (!existing) return { ok: false, error: "This connection no longer exists. Refresh the page." };
+    const { done, left } = await processPending(createAdminClient(), id);
+    if (left) return { ok: false, error: `${done} imported, ${left} still waiting. Reconnect Facebook, then try again.` };
+    return { ok: true, message: done ? `${done} ${done === 1 ? "lead" : "leads"} imported` : "No leads waiting" };
   });
 }

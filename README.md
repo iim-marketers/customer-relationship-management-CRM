@@ -53,6 +53,7 @@ Copy the values from **Project Settings → API Keys**:
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Password reset emails. The sender must be on a domain verified in Resend. |
 | `DATABASE_URL` | `npm run db:migrate` (Supabase CLI). Not used by the app at runtime. |
 | `NEXT_PUBLIC_SITE_URL` | Links in confirmation emails |
+| `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, `META_TOKEN_ENCRYPTION_KEY` | Meta Lead Ads. `META_LOGIN_CONFIG_ID` is optional. |
 
 ### 4. Run
 ```bash
@@ -78,6 +79,19 @@ curl -X POST http://localhost:3000/api/v1/leads \
 
 The webhook accepts JSON or form posts and common field aliases (`full_name`, `phone_number`,
 `message`, `utm_source`, `campaign`…). A phone number that already exists in the project counts as a repeat enquiry on the existing lead.
+
+## Meta Lead Ads
+
+One Meta app serves every project; each project connects its own Facebook Page under **Settings → Integrations / API**.
+In the Meta app, set:
+
+- **Facebook Login for Business → Valid OAuth redirect URI**: `https://<domain>/api/meta/callback`
+- **Webhooks → Page** callback URL: `https://<domain>/api/v1/integrations/meta`, with `META_WEBHOOK_VERIFY_TOKEN` as the
+  verify token, subscribed to `leadgen`
+
+Run the database migrations before deploying. A lead that can't be fetched waits in `meta_pending_leads` and is imported
+when Meta retries, the Page is reconnected, or an admin chooses **Retry waiting leads**. Leads from Meta's testing tool
+confirm the connection without creating a lead.
 
 ## How multi-tenancy works
 

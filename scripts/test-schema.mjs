@@ -114,6 +114,18 @@ const stats = (await db.query(`select lead_count, last_lead_at, last_test_at fro
 stats.lead_count === 1 && stats.last_lead_at && stats.last_test_at ? ok("integration stats trigger counts leads and tests") : fail("stats " + JSON.stringify(stats));
 try { await db.query(`insert into lead_integration_events (integration_id, project_id, external_id, lead_id) values ($1, $2, 'g-1', $3)`, [integ.id, pa, someLead]); fail("duplicate external lead id allowed"); } catch { ok("duplicate external lead ids rejected"); }
 
+const metaInteg = (await asUser(alice.id, `insert into lead_integrations (project_id, kind, name, source) values ($1, 'meta_ads', 'Clinic page', 'Meta Ads') returning id`, [pa])).rows[0];
+await db.query(`insert into meta_pages (integration_id, page_id, page_name, access_token) values ($1, '1001', 'Clinic', 'cipher')`, [metaInteg.id]);
+await db.query(`insert into meta_pending_leads (leadgen_id, integration_id) values ('5001', $1)`, [metaInteg.id]);
+await db.exec(`revoke all on meta_pages, meta_pending_leads from anon, authenticated; grant select (integration_id, page_id, page_name, needs_reconnect, connected_at) on meta_pages to authenticated; grant select on meta_pending_leads to authenticated;`);
+(await asUser(alice.id, `select page_name from meta_pages`)).rows.length === 1 && (await asUser(alice.id, `select leadgen_id from meta_pending_leads`)).rows.length === 1 ? ok("admin sees their Meta page and waiting leads") : fail("admin can't read Meta page");
+(await asUser(bob.id, `select page_name from meta_pages`)).rows.length === 0 && (await asUser(bob.id, `select leadgen_id from meta_pending_leads`)).rows.length === 0 ? ok("Meta pages hidden from other projects") : fail("Meta page leaks");
+try { await asUser(alice.id, `select access_token from meta_pages`); fail("Meta token readable by admins"); } catch { ok("Meta token is server-only"); }
+try { await asUser(alice.id, `update meta_pages set page_id='1002'`); fail("admin can edit Meta page"); } catch { ok("Meta pages are server-write only"); }
+try { await db.query(`insert into meta_pages (integration_id, page_id, page_name, access_token) values ($1, '1001', 'Dup', 'x')`, [integ.id]); fail("one Page linked twice"); } catch { ok("a Page links to one connection only"); }
+await db.query(`delete from lead_integrations where id=$1`, [metaInteg.id]);
+(await db.query(`select (select count(*) from meta_pages)::int + (select count(*) from meta_pending_leads)::int n`)).rows[0].n === 0 ? ok("deleting a connection removes its Meta data") : fail("Meta data left behind");
+
 const { rows: [dave] } = await db.query(`insert into auth.users (email, raw_user_meta_data) values ('dave@z.com', '{"full_name":"Dave"}') returning id`);
 const { rows: [erin] } = await db.query(`insert into auth.users (email, raw_user_meta_data) values ('erin@z.com', '{"full_name":"Erin"}') returning id`);
 await db.query(`insert into project_members (project_id, user_id, role) values ($1, $2, 'agent'), ($1, $3, 'agent'), ($1, $4, 'manager')`, [pa, carol.id, dave.id, erin.id]);
